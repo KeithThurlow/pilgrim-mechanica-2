@@ -327,6 +327,11 @@ Things that exist in a partial or stand-in form, or that couldn't be done yet. R
 
 ## Changes
 
+### 2026-12-22 · The minigun's brap is back: one long frame no longer kills the growl for good (Keith 2026-11-16: "the miniguns have lost their awesome brap noises"; Claude on `claude/project-thread-01prxq`)
+- Cause: every looping sound has a watchdog that stops it if nobody refreshes it for 0.3 s. A single frame longer than that (a crater fit, a chunk build, shaders) landed between the refresh and the sweep, the watchdog stopped the growl, and the gun kept bending the dead loop: no growl until you hopped out or reloaded. Reproduced in the weapons lab with a 0.7 s hitch; the spits and impacts carried on, which is why it read as "lost its brap".
+- `src/audio/loopWatch.ts`: a loop refreshed since the last sweep is never swept, however long the frame took. `Loop.ended` (`src/audio/sfx.ts`): the growl, energy hums, flamers, bus music and convoy tracks start a new loop if theirs was stopped.
+- Checked: `tools/deathstop-check.ts` (hitch and restart cases), the same hitch in the browser (both growls live after it).
+
 ### 2026-11-17 · Mech salvage: hulks marked, and a hulk can always be reopened (Keith: "if I exit out, I can't rejoin the salvage ... no light or indicator"; Claude on `claude/project-thread-kt7rin`)
 A failed pull used to shut the panel and hide the hulk from E (it jammed: by design nothing more comes off, but it read as broken); now a jammed hulk opens to show JAMMED and what's stuck. A part dropped on the sand beside the hulk (cargo full) no longer takes the E press meant for the hulk; a camp guard's wreck with salvage keeps when its camp goes quiet; on-foot reach 3.5 → 5 m. Hulks get a beam, a ring at the open reach and a SALVAGE label (`src/expedition/hulksDraw.ts`, sliders in Loot and cargo › Mech salvage; hold V on a beam). Checked: `tools/hulks-check.ts`, a headless `?hulk` run forcing a jam (reopens, beam and label shown), `npm test`.
 

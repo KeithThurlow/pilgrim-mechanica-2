@@ -37,6 +37,10 @@ const must = (ok: boolean, msg: string) => { if (!ok) problems.push(msg); };
   must(w.size === 1, `watchdog still tracks ${w.size}`);
   w.drop("kept");
   must(w.size === 0, "watchdog kept a loop that was stopped on purpose");
+  // A hitch longer than the ttl between a loop's refresh and the sweep (one long frame) must not kill it.
+  w.touch("hitched", 1);
+  must(w.sweep(1.7).length === 0, "watchdog swept a loop refreshed in the same frame, after a hitch");
+  must(w.sweep(2.1).join() === "hitched", "watchdog kept a loop nobody refreshed after the hitch");
   console.log("watchdog: orphan swept after its ttl, a refreshed loop kept");
 }
 
@@ -69,6 +73,12 @@ const must = (ok: boolean, msg: string) => { if (!ok) problems.push(msg); };
   must(t <= VOICE_TTL + 2 * DT, `B released after ${t.toFixed(2)} s (want about ${VOICE_TTL})`);
   au.release(A); au.release(B);
   must(started === 4 && stopped === 4, `started ${started}, stopped ${stopped} (want 4 and 4, once each)`);
+  // A loop stopped behind its owner's back is started again while the guns still want it.
+  au.update(B, DT, true, guns, mz);
+  for (const l of [...live]) { (l as { ended?: boolean }).ended = true; sfx.stopLoop(l); }
+  au.update(B, DT, true, guns, mz);
+  must(live.size === 2, `after its loops were stopped under it a firing mech had ${live.size} (want 2 again)`);
+  au.release(B);
   console.log(`gun loops: per mech, A's death stopped only A's, a silent B released after ${t.toFixed(2)} s`);
 }
 

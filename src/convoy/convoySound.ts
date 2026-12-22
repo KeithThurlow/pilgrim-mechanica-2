@@ -71,7 +71,7 @@ export class ConvoySound {
     // A recording swapped in (or out) since the loop started: start it again on the new sound.
     if (this.loop && this.ver !== sfx.soundVersion("tankTracks")) { sfx.stopLoop(this.loop, 0.3); this.loop = null; }
     if (volume <= 0.001) { if (this.loop) { sfx.stopLoop(this.loop, 0.4); this.loop = null; } return; }
-    if (!this.loop) { this.loop = sfx.startSoundLoop("tankTracks", Math.random()); this.ver = sfx.soundVersion("tankTracks"); if (!this.loop) return; }
+    if (!this.loop || this.loop.ended) { this.loop = sfx.startSoundLoop("tankTracks", Math.random()); this.ver = sfx.soundVersion("tankTracks"); if (!this.loop) return; }
     const pitch = v.tracksPitch * Math.pow(Math.max(0.05, speed) / Math.max(0.1, v.tracksSpeedRef), v.tracksPitchBend);
     sfx.setSoundLoop(this.loop, "tankTracks", this.at.set(best.x, best.y + 1, best.z), volume, Math.max(0.5, Math.min(2, pitch)));
   }
