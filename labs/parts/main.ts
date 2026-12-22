@@ -56,7 +56,7 @@ const sim = new WalkerSim(V, field), upper = new UpperSim(V);
 sim.reset(0, 0, 0);
 upper.reset(0);
 scene.add(rampart.root);
-const torso = rampart.root.getObjectByName("torso") as THREE.Mesh | undefined;
+const torso = rampart.root.getObjectByName("torso");
 
 // ---- The generated parts
 interface Entry { id: string; kind: string; lane: string; label?: string }
@@ -103,8 +103,15 @@ async function build() {
   // A hull also goes on the Rampart, in place of its own: bottom on the old hull's bottom, centred over it.
   if (e.kind === "hull" && torso && V.onRampart > 0.5) {
     const h = await load(current);
-    torso.geometry.computeBoundingBox();
-    const tb = torso.geometry.boundingBox!.clone().applyMatrix4(torso.matrix);
+    // The hull's box in its parent's frame (a group of parts since the rig's merge; it was one mesh).
+    torso.updateWorldMatrix(true, true);
+    const tb = new THREE.Box3(), toHull = torso.parent!.matrixWorld.clone().invert(), part = new THREE.Box3(), m4 = new THREE.Matrix4();
+    torso.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (!g) return;
+      if (!g.boundingBox) g.computeBoundingBox();
+      tb.union(part.copy(g.boundingBox!).applyMatrix4(m4.multiplyMatrices(toHull, o.matrixWorld)));
+    });
     h.root.position.set((tb.min.x + tb.max.x) / 2, tb.min.y, (tb.min.z + tb.max.z) / 2);
     onMech.add(h.root);
     torso.visible = false;

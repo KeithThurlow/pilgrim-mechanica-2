@@ -55,6 +55,16 @@ Baked bandit (feet on the ground every frame, no jumps or loop seams, rifle hold
 
 From an older copy of this entry (check against the code before relying on it): Baked bandit (feet on the ground every frame, no jumps or loop seams, rifle holds shape, playback); soft lock (`targeting-check`); audio (finite, under full scale, growl loops without a seam)
 
+## Smoke check
+
+`npm run smoke` serves the repo itself, opens every lab and 20 convoy, swarm and weapons situations in headless Chromium with
+`?norender&strict`, runs 5 s of game time in each and fails on a page or console error, a missing file, too few ticks, or the
+sim worker's ground or convoy differing from the main thread's. `?strict` reports a tuning value that is read but that nobody
+set (labs spread each system's defaults into one object; one left out turns sums into NaN without failing).
+
+- Where: `tools/smoke.mjs`, `src/core/strictValues.ts`
+- Lab: all
+
 ## Stress lab
 
 A one-off measurement, not a check (Keith 2026-10-26): robots (1000, three sizes), bandits (500), war band vehicles (18) and bandit mechs (2), the player's Rampart on both miniguns (can't die), a barrage every 4 s (a missile swarm's blasts, then a big mortar's, straight through `Battlefield.blast`); every count a slider, topped up each frame. The combat-lab shell now marks its stages (`lab.costs`; input + lock, mech + weapons, lab, craters, deaths physics/draw, camera, terrain streaming, light, the battlefield's sand marks, dents, gun fx, dust, weapons draw); the lab adds spawning, robots sim/draw, bandits sim/draw, war band, barrage blasts, and render submit and gpu/wait from the app. Run ramps 25/50/100/150% (settle 3 s, record 6 s each) and prints avg/worst ms per stage, counts, draw calls and triangles (screen, console, `window.__stress`). `?norender` (any lab) times the ticks alone. **Worst case** (`?worst`, Keith 2026-10-26 co-op scale): three AI allied Ramparts firing constantly, every team round through max-Protocol stand-ins wrapping the lab's `Battlefield.fire` (split ×3, rate ×2, area ×1.5, one ricochet, chain to 3), effect counts ×`stressFx` (4), a barrage per player; sliders in Stress worst case. Results `docs/perf-2026-10-26.md`, `docs/proposal-scale.md`

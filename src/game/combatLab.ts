@@ -9,6 +9,7 @@ import { Summons, SUMMON_DEFAULTS, SUMMON_PARAMS, SUMMON_TOPIC, type SummonValue
 import { SummonKeys } from "../summon/summonKeys";
 import { SummonPrey } from "../summon/aggro";
 import { applyGear } from "../summon/gear";
+import { strictValues } from "../core/strictValues";
 import { resolve, LOADOUT_DEFAULTS, type LoadoutValues } from "../items/loadout";
 import { loadoutFor, pickFromParams, type Pick } from "../items/weaponPick";
 import { energyHud, reactorHud } from "../ui/energyBar";
@@ -151,7 +152,7 @@ export async function combatLab<E extends object>(o: CombatLabOptions<E>): Promi
   const app = await createApp(document.getElementById("view")!);
   const { scene, camera, params } = app;
   const canvas = app.renderer.domElement;
-  const V = { ...BASE_DEFAULTS, ...o.defaults } as BaseValues & E;
+  const V = strictValues({ ...BASE_DEFAULTS, ...o.defaults } as BaseValues & E, "the lab's values");
   // ?biome=mix|desert|rocky|shallows (desert by default).
   { const b = new URLSearchParams(location.search).get("biome"); if (b) (V as { biomeOnly: number }).biomeOnly = ({ mix: -1, desert: 0, rocky: 1, shallows: 2 } as Record<string, number>)[b] ?? 0; }
   const DEFAULTS = { ...V };

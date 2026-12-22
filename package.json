@@ -12,6 +12,7 @@
     "check": "tsc --noEmit",
     "test": "node tools/run-checks.mjs",
     "shots": "node tools/shots.mjs",
+    "smoke": "node tools/smoke.mjs",
     "icons": "node tools/icons.mjs",
     "test:serial": "node tools/run-checks.mjs -j 1"
   },

@@ -95,7 +95,9 @@ const wrecks = new WreckStandIns(field, [
 const bf = new Battlefield(field, V, camera, wrecks);
 scene.add(bf.group);
 // Ground marks as dents on a fine patch (Keith 2026-10-25).
-const dents = bf.useDents(app.renderer, streamer);
+// (?norender: none, as in the combat labs: a software GPU spends seconds a frame on them.)
+const dents = app.params.has("norender") ? null : bf.useDents(app.renderer, streamer);
+if (!dents) bf.useLookGround(streamer);
 const mech = new MechUnit(bf, V, rampart ?? standIn!, toon, 1, 0, true);
 bf.fx.own = mech.sim.pos; // the effects budget keeps the local player's at full
 mech.piloted = true;
@@ -107,8 +109,8 @@ const dust = bf.dust;
 // them (snow: deep dents, dust as sand until snow has its own).
 const forcedSurface = params.get("surface");
 if (forcedSurface === "gravel" || forcedSurface === "dirt" || forcedSurface === "concrete") dust.surfaceAt = () => forcedSurface;
-if (forcedSurface === "gravel" || forcedSurface === "dirt" || forcedSurface === "snow") dents.surfaceAt = () => forcedSurface;
-if (forcedSurface === "concrete") dents.surfaceAt = () => null;
+if (dents && (forcedSurface === "gravel" || forcedSurface === "dirt" || forcedSurface === "snow")) dents.surfaceAt = () => forcedSurface;
+if (dents && forcedSurface === "concrete") dents.surfaceAt = () => null;
 // The feet sink as deep as that surface lets them (src/mech/sink.ts).
 if (forcedSurface === "gravel" || forcedSurface === "dirt" || forcedSurface === "concrete" || forcedSurface === "snow") bf.sinkSurface = () => forcedSurface;
 let clock = 0;
@@ -378,7 +380,7 @@ function hudLines(cmd: MoveCommand) {
   app.hud.set("air", `${sim.airborne ? `in the air ${sim.airT.toFixed(2)} s, ${(sim.pelvis.y - field.height(sim.pos.x, sim.pos.z)).toFixed(1)} m hips` : sim.stagger > 0 ? `staggered ${sim.stagger.toFixed(1)} s` : "on the ground"} · left the ground ${sim.stats.takeoffs}×${ll ? ` · last landing ${ll.impact.toFixed(1)} m/s, squat ${ll.depth.toFixed(2)} m${ll.damage > 0 ? `, ${ll.damage.toFixed(0)} damage` : ""}` : ""}`);
   app.hud.set("feet", `L ${a.swinging ? "swing" : "planted"} · R ${b.swinging ? "swing" : "planted"} · reach misses ${(misses * 100).toFixed(2)}% · dust ${dust.alive}`);
   const pt = bf.patch?.stats, dw = bf.patch?.win;
-  app.hud.set("dents", pt && dw
+  app.hud.set("dents", dents && pt && dw
     ? `dents ${dents.res}² over ${dents.size} m · ${dents.stats.brushes} brushes · patch ${pt.vertices} verts ${(pt.triangles / 1000).toFixed(0)}k tris @ ${dw.fine} m · refill ${dw.stats.ms.toFixed(2)} ms (${dw.stats.fineSamples}+${dw.stats.coarseSamples})${dw.ready ? "" : " · filling"}`
     : "dents: none");
   if (rampart) app.hud.set("guns", `${mech.gunsOff ? `<b style="color:#ffb347">SPRINT</b> weapons off · ` : ""}torso ${torsoRel.toFixed(0)}° from legs · spin L ${(upper.guns[0].spin * 100).toFixed(0)}% R ${(upper.guns[1].spin * 100).toFixed(0)}% · ammo L ${upper.guns[0].ammo} R ${upper.guns[1].ammo} · hits sand ${bf.gunFx.hits.sand} steel ${bf.gunFx.hits.metal}${bf.sfx.running ? "" : " · click for sound"}`);
