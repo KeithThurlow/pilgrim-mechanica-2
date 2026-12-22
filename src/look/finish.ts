@@ -9,7 +9,7 @@
 // Cosmetic only.
 import * as THREE from "three/webgpu";
 import {
-  pass, uniform, float, vec2, vec3, vec4, Fn, abs, sin, cos, sign, step, floor, interleavedGradientNoise, screenCoordinate, mix, max, min, clamp, smoothstep, uv, dot, exp, renderOutput,
+  texture, uniform, float, vec2, vec3, vec4, Fn, abs, sin, cos, sign, step, floor, interleavedGradientNoise, screenCoordinate, mix, max, min, clamp, smoothstep, uv, dot, exp, renderOutput,
   perspectiveDepthToViewZ, rtt, saturation, luminance, sRGBTransferOETF, sRGBTransferEOTF,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
@@ -62,8 +62,13 @@ export class Finish {
     rim: uniform(new THREE.Color(1, 1, 1)), px: uniform(new THREE.Vector2(1, 1)), tan: uniform(new THREE.Vector2(1, 1)), half: uniform(new THREE.Vector2(1, 1)), near: uniform(0.5), far: uniform(2000),
   };
   private size = new THREE.Vector2();
+  /** The scene, in light (not tone-mapped), with its depth (24 bits, as the screen's: effects copy it). */
+  private target: THREE.RenderTarget;
 
-  constructor(private renderer: THREE.WebGPURenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) { made.set(renderer, this); }
+  constructor(private renderer: THREE.WebGPURenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
+    this.target = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1), samples: renderer.samples });
+    made.set(renderer, this);
+  }
 
   set(v: FinishValues, light: THREE.Color, night: number) {
     const u = this.u;
@@ -82,13 +87,17 @@ export class Finish {
     const t = Math.tan((this.camera.fov * Math.PI) / 360) / this.camera.zoom;
     this.u.tan.value.set(t * this.camera.aspect, t);
     this.u.near.value = this.camera.near; this.u.far.value = this.camera.far;
+    if (this.target.width !== this.size.x || this.target.height !== this.size.y) this.target.setSize(this.size.x, this.size.y);
+    const before = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(before);
     (this.pipe ??= this.build()).render();
   }
 
   private build() {
-    const u = this.u, camera = this.camera;
-    const scenePass = pass(this.scene, camera);
-    const colour = scenePass.getTextureNode(), depth = scenePass.getTextureNode("depth");
+    const u = this.u;
+    const colour = texture(this.target.texture), depth = texture(this.target.depthTexture!);
 
     /* eslint-disable @typescript-eslint/no-explicit-any */
     const viewZ = (at: any) => perspectiveDepthToViewZ((depth as any).sample(at).r, u.near, u.far).negate();
