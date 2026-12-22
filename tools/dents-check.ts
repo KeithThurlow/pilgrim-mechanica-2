@@ -222,28 +222,32 @@ const sumNet = (g: DentGrid) => { const v = g.volumes(); return v.berm - v.dep; 
     }
     ok(worst < 1e-4, `lead ${pad} m, scrolling north at 12 m/s on no budget: every drawn sample filled (worst ${worst.toExponential(1)} m)`);
   }
-  const V = { ...TERRAIN_DEFAULTS, ...ROUTE_DEFAULTS, ...STREAM_DEFAULTS, radius: 2 };
-  const rf = new DuneField(V), route = new ConvoyRoute(V, 0, 0);
-  rf.modifier = route;
-  const st = new TerrainStreamer(rf, V);
-  const w = new GroundWindow(rf, 96, 0.25, 1, 6);
-  w.coarseSource = (i, j, o) => st.vertexAt(i, j, o);
-  st.onRebuild.push((b) => w.invalidate(b));
-  route.onChange = (a, b, c, d) => { st.patchArea(a, b, c, d); };
-  st.fill(8, -20);
-  let late = 0, worstC = 0, ms = 0;
-  const o = new Float32Array(7);
-  for (let f = 0; f < 600; f++) {
-    route.update(1 / 60);
-    const z = -20 + f * 0.1;
-    st.fill(8, z); w.follow(8, z, DENT_DEFAULTS.patchBudget);
-    ms += w.stats.ms;
-    if (w.stats.viewSamples) late++;
-    for (let j = w.gz; j <= w.gz + w.nc; j += 2) for (let i = w.gx; i <= w.gx + w.nc; i += 2)
-      if (st.vertexAt(i, j, o)) worstC = Math.max(worstC, Math.abs(w.chunkHeightAt(i * w.step, j * w.step) - o[0]));
+  // Budgets that don't hang on this machine's speed (the check failed about half its runs on a busy one, 2026-12-22): one never
+  // reached, for the lead; and next to none, the worst a slow machine does, for the coarse grid.
+  for (const budget of [1e7, 0]) {
+    const V = { ...TERRAIN_DEFAULTS, ...ROUTE_DEFAULTS, ...STREAM_DEFAULTS, radius: 2 };
+    const rf = new DuneField(V), route = new ConvoyRoute(V, 0, 0);
+    rf.modifier = route;
+    const st = new TerrainStreamer(rf, V);
+    const w = new GroundWindow(rf, 96, 0.25, 1, 6);
+    w.coarseSource = (i, j, o) => st.vertexAt(i, j, o);
+    st.onRebuild.push((b) => w.invalidate(b));
+    route.onChange = (a, b, c, d) => { st.patchArea(a, b, c, d); };
+    st.fill(8, -20);
+    let late = 0, worstC = 0, ms = 0;
+    const o = new Float32Array(7);
+    for (let f = 0; f < 600; f++) {
+      route.update(1 / 60);
+      const z = -20 + f * 0.1;
+      st.fill(8, z); w.follow(8, z, budget);
+      ms += w.stats.ms;
+      if (w.stats.viewSamples) late++;
+      for (let j = w.gz; j <= w.gz + w.nc; j += 2) for (let i = w.gx; i <= w.gx + w.nc; i += 2)
+        if (st.vertexAt(i, j, o)) worstC = Math.max(worstC, Math.abs(w.chunkHeightAt(i * w.step, j * w.step) - o[0]));
+    }
+    if (budget) ok(late === 0, `walking north at 6 m/s beside the plough: no rows filled at the last moment (${late} frames)`);
+    ok(worstC < 1e-4, `the patch's coarse grid is the chunks' own beside the plough, ${budget ? "all the time it wants" : "no budget"} (worst ${worstC.toExponential(1)} m); fill ${(ms / 600).toFixed(2)} ms a frame`);
   }
-  ok(late === 0, `walking north at 6 m/s beside the plough: no rows filled at the last moment (${late} frames)`);
-  ok(worstC < 1e-4, `the patch's coarse grid is the chunks' own beside the plough (worst ${worstC.toExponential(1)} m); fill ${(ms / 600).toFixed(2)} ms a frame`);
 }
 
 // 7. Marks remembered off screen (src/fx/dentMemory.ts): pressed in again, healed, when the window comes back; never
