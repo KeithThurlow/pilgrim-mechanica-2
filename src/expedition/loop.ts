@@ -25,7 +25,7 @@ import { Hubs, HUB_LIFE_DEFAULTS, HUB_LIFE_PARAMS } from "./hubs";
 import type { RivalSetup } from "../game/fieldRival";
 import { Skirmishes, packSource, aftermathSite, clashDrops } from "./fights";
 import { FACTION_DEFAULTS, FACTION_PARAMS, FACTION_GROUPS, Relations, FightDirector, type FightGroup } from "../game/factions";
-import { FLAG, type Register } from "../game/register";
+import { FLAG, KIND, type Register } from "../game/register";
 import { ROBOT_TEAR_DEFAULTS, ROBOT_TEAR_PARAMS } from "../combat/robotTearFx";
 import { POI_PARAMS } from "../world/pois";
 import { SITE_PARAMS } from "../pois/kinds";
@@ -51,6 +51,7 @@ import { PadField, PadCaller, PAD_DEFAULTS, PAD_PARAMS, PAD_GROUP, PAD_PLACE_GRO
 import { PadDraw } from "./padDraw";
 import { Unlocks, UNLOCK_DEFAULTS, UNLOCK_PARAMS, UNLOCK_GROUP } from "./unlocks";
 import { ThreatField, THREAT_DEFAULTS, THREAT_PARAMS, THREAT_GROUPS, type ThreatEvent } from "./threats";
+import { Pacing, PACE_DEFAULTS, PACE_PARAMS, PACE_GROUP, POINTS } from "./pacing";
 import { LanceField, LANCE_DEFAULTS, LANCE_PARAMS, LANCE_GROUPS, type LanceEvent } from "./lances";
 import { FieldMechs } from "./fieldMechs";
 import { ThreatMarks, type Mark } from "./threatMarks";
@@ -83,7 +84,7 @@ export const LOOP_DEFAULTS = {
   ...EXPEDITION_DEFAULTS, ...FUEL_DEFAULTS, ...RETURN_DEFAULTS, ...RADAR_DEFAULTS, ...SEEKER_DEFAULTS, ...CAMP_DEFAULTS, ...SWARM_CAMP_DEFAULTS,
   ...SITES_DEFAULTS, ...ROBOT_DEFAULTS, ...ROBOT_TEAR_DEFAULTS, ...THREAT_DEFAULTS, ...DEPTH_DEFAULTS, ...PAD_DEFAULTS, ...UNLOCK_DEFAULTS,
   ...FIELD_LOOT_DEFAULTS, ...HULK_DEFAULTS, ...HULK_FX_DEFAULTS, ...INFANTRY_DEFAULTS, ...BANDIT_LOOK_DEFAULTS, ...WARBAND_DEFAULTS, ...BANDIT_DEFAULTS, ...COLUMN_DEFAULTS, ...FACTION_DEFAULTS, ...LANCE_DEFAULTS,
-  ...QUEST_DEFAULTS, ...RUN_THREAT_DEFAULTS,
+  ...QUEST_DEFAULTS, ...RUN_THREAT_DEFAULTS, ...PACE_DEFAULTS,
   ...FORT_LIFE_DEFAULTS,
   ...HUB_LIFE_DEFAULTS,
   ...SAFE_DEFAULTS,
@@ -93,7 +94,7 @@ export const LOOP_DEFAULTS = {
 };
 export type LoopValues = typeof LOOP_DEFAULTS;
 export const LOOP_PARAMS: Param[] = [
-  ...RUN_THREAT_PARAMS, ...DEPTH_PARAMS, ...PAD_PARAMS, ...UNLOCK_PARAMS, ...THREAT_PARAMS, ...EXPEDITION_PARAMS, ...FUEL_PARAMS, ...RETURN_PARAMS, ...RADAR_PARAMS, ...SEEKER_PARAMS, ...CAMP_PARAMS, ...SWARM_CAMP_PARAMS,
+  ...RUN_THREAT_PARAMS, ...PACE_PARAMS, ...DEPTH_PARAMS, ...PAD_PARAMS, ...UNLOCK_PARAMS, ...THREAT_PARAMS, ...EXPEDITION_PARAMS, ...FUEL_PARAMS, ...RETURN_PARAMS, ...RADAR_PARAMS, ...SEEKER_PARAMS, ...CAMP_PARAMS, ...SWARM_CAMP_PARAMS,
   ...POI_PARAMS, ...SITES_PARAMS, ...SITE_PARAMS, ...SALVAGE_PARAMS, ...SALVAGE_FX_PARAMS, ...ROBOT_PARAMS, ...ROBOT_TEAR_PARAMS,
   ...FIELD_LOOT_PARAMS, ...HULK_PARAMS, ...HULK_FX_PARAMS, ...FACTION_PARAMS, ...BANDIT_PARAMS, ...LANCE_PARAMS, ...COLUMN_PARAMS, ...INFANTRY_PARAMS, ...BANDIT_LOOK_PARAMS, ...WARBAND_PARAMS,
   ...QUEST_PARAMS,
@@ -110,7 +111,7 @@ export const LOOP_TOPICS = [
   { id: "quests", label: "Contracts and HVTs", groups: QUEST_GROUPS },
   { id: "extraction", label: "Extraction and unlocks", groups: [PAD_GROUP, PAD_PLACE_GROUP, UNLOCK_GROUP] },
   { id: "pois", label: "POIs and salvage", groups: ["POI placement", "Pads", "Salvage", "Salvage heat", "Salvage: look", ...new Set(SITE_PARAMS.map((p) => p.group))] },
-  { id: "threats", label: "Packs and raids", groups: THREAT_GROUPS },
+  { id: "threats", label: "Packs and raids", groups: [PACE_GROUP, ...THREAT_GROUPS] },
   { id: "fortress", label: "Fortresses and hubs", groups: ["Fortress: layout", "Fortress: walls", "Fortress: salvage", "Fortress: gates", "Fortress: spawners", "Fortress: towers", "Fortress: garrison", "Fortress: waves", "Fortress: mechs", "Fortress: warlord", "Manufacturing hub: layout", "Manufacturing hub: salvage", "Manufacturing hub: fabricators", "Manufacturing hub: production", "Manufacturing hub: boss"] },
   { id: "loot", label: "Loot and cargo", groups: ["Loot", MECH_RIFF_GROUP, HULK_GROUP, "Loot labels", "Cargo", "Item value", "Loot rolls", "Loot slot mix"] },
   { id: "factions", label: "Factions and fights", groups: FACTION_GROUPS },
@@ -207,6 +208,8 @@ export class ExpeditionLoop {
   private sound: RadarSound;
   /** Roaming packs, raids and distant blasts (threats.ts), and their marks at the screen's edge. */
   readonly threats: ThreatField;
+  /** When the next group may come at the mech (pacing.ts). */
+  readonly pacing: Pacing;
   private marks = new ThreatMarks();
   private events: ThreatEvent[] = [];
   private blasts: { id: string; x: number; z: number; t: number }[] = [];
@@ -281,6 +284,7 @@ export class ExpeditionLoop {
     this.sites = new FieldSites(v, field, bf, scene, blocked);
     this.depth = new DepthField(route, v);
     this.runThreat = new RunThreat(v);
+    this.pacing = new Pacing(v);
     this.camps = new CampField(v);
     this.camps.danger = this.depth.danger;
     this.swarms = new SwarmCamps(v, field, bf, scene, this.camps, player, blocked);
@@ -561,6 +565,7 @@ export class ExpeditionLoop {
     this.columns.reset();
     this.skirmish.reset();
     this.threats.reset();
+    this.pacing.reset();
     this.runThreat.set(0);
     this.lances.reset();
     this.fieldMechs.reset();
@@ -667,6 +672,7 @@ export class ExpeditionLoop {
     }
     const hunting = exp.state === "out" && player.alive && SAND.has(carry.state) && (!foot || pl!.alive);
     this.hubs.update(dt, hunting, foot && pl ? pl : p);
+    this.updatePacing(dt, hunting, foot && pl ? pl : p);
     // Each enemy kind's prey: the mech, or the pilot on foot when he's nearer (src/pilot/quarry.ts), or one of the
     // summoner's units its awake ones are nearer (src/summon/aggro.ts; Keith 2026-11-03).
     const mp = this.mechPrey ??= { kind: "mech", alive: true, at: player.sim.pelvis, radius: 2, unit: player, sim: player.sim };
@@ -765,6 +771,12 @@ export class ExpeditionLoop {
     this.striders.contacts(p.x, p.z, sr, w.contacts);
     this.crushers.contacts(p.x, p.z, sr, w.contacts);
     for (const c of this.banditCamps.contacts(p.x, p.z, sr, this.humanContacts.splice(0))) w.contacts.push({ ...c, id: c.id + 1e9, faction: 1 });
+    // Bandit mechs on the field (they used to drop off the scope the moment they closed in, 2026-12-22).
+    let mechId = 6e9;
+    for (const u of [...this.fieldMechs.list(), ...this.forts.mechs.list()]) {
+      const m = u.sim.pelvis; mechId++;
+      if (u.alive && Math.hypot(m.x - p.x, m.z - p.z) < sr) w.contacts.push({ id: mechId, x: m.x, z: m.z, kind: 2, faction: 1 });
+    }
     for (const c of this.bands.contacts(p.x, p.z, sr, this.humanContacts.splice(0))) w.contacts.push({ ...c, id: c.id + 2e9, faction: 1 });
     // Moving danger as heat: packs and raids (hotter hunting), and blasts for a few seconds.
     const heat = (w.heat ??= []);
@@ -930,6 +942,30 @@ export class ExpeditionLoop {
    * columns wander, hear and come onto the field, the fight director points every live group at its enemies through
    * the register, and groups off the field that meet fight by the numbers and leave wreckage and loot.
    */
+  /** What is on the mech now, in the pacing's points, and the breather and the lull it calls (pacing.ts). */
+  private updatePacing(dt: number, hunting: boolean, at: { x: number; z: number }) {
+    const { v, pacing, bf } = this, reg = bf.register, near2 = v.paceNear * v.paceNear;
+    let load = 0;
+    const grazers = reg.owners.findIndex((o) => o.name === "crushers") + 1;
+    if (hunting) for (let e = 0; e < reg.count; e++) {
+      if (reg.team[e] === this.player.team || reg.flags[e] & (FLAG.Asleep | FLAG.Down) || !(reg.flags[e] & FLAG.Hittable)) continue;
+      const dx = reg.x[e] - at.x, dz = reg.z[e] - at.z;
+      const d2 = dx * dx + dz * dz;
+      // A crusher grazes until you bother it: only one close by counts.
+      if (d2 > near2 || (reg.owner[e] === grazers && d2 > 40 * 40)) continue;
+      const k = reg.kind[e];
+      if (k === KIND.Mech) load += reg.owners[reg.owner[e] - 1].name === "replicas" ? POINTS.big : POINTS.mech;
+      else if (k === KIND.Vehicle) load += POINTS.vehicle;
+      else if (k === KIND.Unit) load += reg.flags[e] & FLAG.Light ? POINTS.small : reg.r[e] > 1.6 ? POINTS.big : POINTS.mid;
+    }
+    const outThere = hunting && !this.nearHome(at.x, at.z);
+    pacing.update(dt, load, hunting ? this.threatDanger(at.x, at.z) : 0, hunting);
+    for (const e of pacing.events) if (e.breather >= 5) this.hud.note(`Clear · ${clock(e.lasted)} of fighting`, "#bdf0c8", 3);
+    pacing.events.length = 0;
+    if (!outThere) pacing.quiet = 0;
+    else if (pacing.bored()) this.threats.pull({ x: at.x, z: at.z, out: true, loud: false });
+  }
+
   private lanceEvents: LanceEvent[] = [];
   private updateHumans(dt: number, hunting: boolean, prey: Prey | undefined, pilot: { x: number; z: number; notice: number } | null, bandPrey: Prey | undefined = prey) {
     const { v, player, bf } = this, sim = player.sim;
@@ -948,12 +984,13 @@ export class ExpeditionLoop {
       this.hud.note("War band out of the fortress", "#ff7ad0", 4);
       this.fortCalls.set(poi, -1);
     }
-    const evs = this.columns.update(dt, { x: m.x, z: m.z, out: hunting, loud: this.loud });
-    for (const e of evs) { this.bands.bring(e.col); this.hud.note(`War band · ${e.col.kinds.length} vehicles`, "#ff7ad0", 4); this.sound.alarm(); }
+    const evs = this.columns.update(dt, { x: m.x, z: m.z, out: hunting, loud: this.loud, gate: this.pacing.admit, standoff: v.paceStandoff });
+    for (const e of evs) { this.pacing.arrived(e.col.id); this.bands.bring(e.col); this.hud.note(`War band · ${e.col.kinds.length} vehicles`, "#ff7ad0", 4); this.sound.alarm(); }
     this.bands.update(dt, bandPrey ?? player, hunting, m);
     // Bandit mech lances (lances.ts): the ones that close with the mech come onto the field; camp guards with their camps.
-    this.lanceEvents = this.lances.update(dt, { x: m.x, z: m.z, out: hunting, loud: this.loud, danger: hunting ? this.threatDanger(m.x, m.z) : 0 }, this.lanceEvents);
+    this.lanceEvents = this.lances.update(dt, { x: m.x, z: m.z, out: hunting, loud: this.loud, danger: hunting ? this.threatDanger(m.x, m.z) : 0, gate: this.pacing.admit, standoff: v.paceStandoff }, this.lanceEvents);
     for (const e of this.lanceEvents) {
+      this.pacing.arrived(e.lance.id);
       this.fieldMechs.bring(e.lance);
       if (e.lance.n > 0) { this.hud.note(`Bandit mech${e.lance.n > 1 ? `s · ${e.lance.n}` : ""} incoming`, "#ff7ad0", 4); this.sound.alarm(); }
     }
@@ -973,7 +1010,7 @@ export class ExpeditionLoop {
       this.sites.addExtra(aftermathSite(ev, v, n));
       for (let k = 0, d = clashDrops(ev, v); k < d; k++) this.loot.drops.roll(`clash:${ev.id}:${n}:${k}`, 1, ev.x + (k - d / 2) * 2.5, ev.z, this.dropCtx(ev.x, ev.z));
       const dist = Math.round(Math.hypot(ev.x - m.x, ev.z - m.z));
-      if (dist < 1500) this.hud.note(`A fight out there is over · ${ev.lostRobots + ev.lostRaiders} lost · wreckage ${dist} m`, "#ffe9a8", 4);
+      if (dist < v.clashNote) this.hud.note(`A fight out there is over · ${ev.lostRobots + ev.lostRaiders} lost · wreckage ${dist} m`, "#ffe9a8", 4);
     }
     this.skirmish.events.length = 0;
   }
@@ -992,11 +1029,12 @@ export class ExpeditionLoop {
     this.loud = loud;
     if (swarms.anyAwake || this.banditCamps.anyAlert || this.forts.anyAlert) threats.engaged = true;
     this.at.x = p.x; this.at.z = p.z;
-    this.events = threats.update(dt, { x: p.x, z: p.z, out: hunting, loud, danger: hunting ? this.threatDanger(p.x, p.z) : 0 }, this.events);
+    this.events = threats.update(dt, { x: p.x, z: p.z, out: hunting, loud, danger: hunting ? this.threatDanger(p.x, p.z) : 0, gate: this.pacing.admit, standoff: v.paceStandoff }, this.events);
     if (this.pending.length) { if (hunting) this.events.push(...this.pending); this.pending.length = 0; }
     for (const e of this.events) {
       if (e.type === "engage") {
         const q = e.pack;
+        this.pacing.arrived(q.id);
         const raid = q.kind === "raid";
         swarms.addGroup(q.id, q.n, q.x, q.z, raid ? { mid: (v.raidMidShare + q.mid) * shareK(v), big: (v.raidBigShare + q.big) * shareK(v), bigMin: q.bigMin }
           : q.mid > 0 || q.big > 0 || q.bigMin ? { mid: (v.robotMidShare + q.mid) * shareK(v), big: (v.robotBigShare + q.big) * shareK(v), bigMin: q.bigMin } : undefined, q.hurt ?? 0, q.goal);
@@ -1004,6 +1042,8 @@ export class ExpeditionLoop {
         // A raid (or the first fight) that is bandit mechs: a lance hunting the mech from the raid's distance (the first fight's: just outside its engage range).
         const me = { x: p.x, z: p.z, out: true, loud, danger: this.threatDanger(p.x, p.z) };
         const l = e.first ? this.lances.hunt("scout", me, v.lanceEngage + 20, v.lanceEngage + 50) : this.lances.hunt("raid", me, v.raidFrom, v.raidFrom * 1.15);
+        // Nowhere to put the first lance (too near the convoy): the robot scout pack comes instead.
+        if (!l && e.first) this.threats.engaged = false;
         if (l && !e.first) { this.hud.note(`Bandit mech raid · ${l.n} mech${l.n > 1 ? "s" : ""} · ${Math.round(Math.hypot(l.x - p.x, l.z - p.z))} m`, "#ff7ad0", 4); this.sound.alarm(); }
       } else if (e.type === "raid") {
         this.hud.note(`Raid coming · ${e.pack.n} robots · ${Math.round(Math.hypot(e.pack.x - p.x, e.pack.z - p.z))} m`, "#ff9a7a", 4);
@@ -1123,7 +1163,7 @@ export class ExpeditionLoop {
   /** Debug line for the frame HUD. */
   get line() {
     const e = this.exp, sw = this.swarms;
-    return `expedition ${e.state}${e.state === "out" ? ` ${Math.round(e.outFor)} s` : ""} · fuel ${this.v.fuelOn > 0 ? `${Math.round(this.fuel.left)} s` : "off"} · home ${this.home.reachable ? Math.round(this.home.eta) + " s" : "unreachable"} (${this.home.crane ? "rear" : "front"} crane) · radar ${this.zoom.mode} ${Math.round(this.zoom.range)} m · POIs built ${this.sites.count} · camps & packs on the field ${sw.campsLive}, robots ${sw.count} (${sw.awake} awake), crushers ${this.crushers.count} (${this.crushers.calls} swarms called) · raiders: bandit camps ${this.banditCamps.campsLive} (${this.banditCamps.count} up, ${this.banditCamps.alert} alert), war bands ${this.bands.columnsLive} (${this.bands.count} vehicles), columns ${this.columns.cols.length} · fortresses ${this.forts.live.size} (${this.forts.count} up${this.forts.anyAlert ? ", alert" : ""}, gates ${this.forts.gates.list.filter((g) => g.down).length}/${this.forts.gates.list.length} down) · hubs ${this.hubs.live.size} (fabricators ${this.hubs.fabs.list.filter((s) => !s.down).length}/${this.hubs.fabs.list.length} up) · fights: ${this.director.count} engaged in view, ${this.skirmish.clashes.length} off view, ${this.clashes} resolved · packs ${this.threats.packs.filter((q) => q.kind !== "raid").length} (${this.threats.packs.filter((q) => q.state === "hunt").length} hunting), raids ${this.threats.packs.filter((q) => q.kind === "raid").length}, next raid ${Math.round(this.threats.raidT)} s, first fight ${this.threats.engaged ? "had" : "not yet"} · banked ${e.counts.banked}, recalled ${e.counts.recalled}, fuel ${e.counts.fuel}, lost ${e.counts.destroyed}, pilot killed ${e.counts.pilot}`;
+    return this.pacing.line + ` · expedition ${e.state}${e.state === "out" ? ` ${Math.round(e.outFor)} s` : ""} · fuel ${this.v.fuelOn > 0 ? `${Math.round(this.fuel.left)} s` : "off"} · home ${this.home.reachable ? Math.round(this.home.eta) + " s" : "unreachable"} (${this.home.crane ? "rear" : "front"} crane) · radar ${this.zoom.mode} ${Math.round(this.zoom.range)} m · POIs built ${this.sites.count} · camps & packs on the field ${sw.campsLive}, robots ${sw.count} (${sw.awake} awake), crushers ${this.crushers.count} (${this.crushers.calls} swarms called) · raiders: bandit camps ${this.banditCamps.campsLive} (${this.banditCamps.count} up, ${this.banditCamps.alert} alert), war bands ${this.bands.columnsLive} (${this.bands.count} vehicles), columns ${this.columns.cols.length} · fortresses ${this.forts.live.size} (${this.forts.count} up${this.forts.anyAlert ? ", alert" : ""}, gates ${this.forts.gates.list.filter((g) => g.down).length}/${this.forts.gates.list.length} down) · hubs ${this.hubs.live.size} (fabricators ${this.hubs.fabs.list.filter((s) => !s.down).length}/${this.hubs.fabs.list.length} up) · fights: ${this.director.count} engaged in view, ${this.skirmish.clashes.length} off view, ${this.clashes} resolved · packs ${this.threats.packs.filter((q) => q.kind !== "raid").length} (${this.threats.packs.filter((q) => q.state === "hunt").length} hunting), raids ${this.threats.packs.filter((q) => q.kind === "raid").length}, next raid ${Math.round(this.threats.raidT)} s, first fight ${this.threats.engaged ? "had" : "not yet"} · banked ${e.counts.banked}, recalled ${e.counts.recalled}, fuel ${e.counts.fuel}, lost ${e.counts.destroyed}, pilot killed ${e.counts.pilot}`;
   }
 }
 

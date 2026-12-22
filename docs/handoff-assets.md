@@ -30,15 +30,11 @@ Plan, review and order: `docs/asset-pipeline.md`. Branch `claude/project-thread-
   place from `addTurret`). The technical, gun truck, six-wheeler and turret truck (`heavy()`) are done; war rig, tank (tracks: road wheels, no `Wheel` swap today), party bus to do
   (the bus's bulbs are the body's own `glow`, keep them). Turrets are still code.
 
-## Next, in order
-0. **The other three vehicles**, one PR each or in pairs, as the technical.
-1. **Robots** (was batch 5): on reading `src/combat/robotShapes.ts` they are not boxes. Each body is a designed, merged,
-   instanced geometry built to Keith's own notes (2026-11-01 thorax, turret and abdomen; 2026-11-06 reactor mast) and
-   tied to the leg specs (`HUB_R`, `MID_SPEC`, `BIG_SPEC`, saw and turret positions in `robotLegs.ts`), with eyes, saws
-   and lenses drawn apart. Rebuild them with `art-refs/robot-reference/` to hand (Keith's PC), keeping those anchors;
-   until then leave them. Drones (`src/summon/dronesDraw.ts` `frameGeometry`) and the scrap swarm can go with them.
-2. Crusher, strider; war band vehicles; second pass on the kit weapons (`docs/asset-pipeline.md`).
+- Enemy models (2026-12-22, the model review): built in code, not Blender (`docs/systems/enemies.md`, Enemy models).
+  Robots PR 399, excavator PR 400, crusher PR 402, strider PR 404, attack drone and dead robots next to merge. Each: pieces in `src/combat/robotModels/`,
+  an entry in `labs/bestiary/enemies.ts`, a line in `tools/enemymodels-check.ts`.
 
-## How to test
-- Shots here: `npm run build`, then `CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome node tools/shots.mjs "<lab url>"`.
-- Keith's PC is off until about 2026-11-16: no reference art, no `wkit.py`, no GPU lane.
+## Next, in order
+1. War rig, tank and party bus (`src/vehicles/carBody.ts` `buildWarRig`, `buildTank`, `buildBus`; keep the bus's glow
+   bulbs and draw no extra random numbers), and the box turrets on the other war band vehicles.
+2. Second pass on the kit weapons (`docs/asset-pipeline.md`); rerun the icons after any weapon change.

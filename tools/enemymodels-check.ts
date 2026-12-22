@@ -7,6 +7,8 @@ import { quadBody, quadTurret, quadWeapon } from "../src/combat/robotModels/quad
 import { midShin, midThigh } from "../src/combat/robotModels/midLeg";
 import { excavatorBody, excavatorFoot, excavatorShin, excavatorThigh } from "../src/combat/robotModels/excavator";
 import * as K from "../src/combat/robotModels/crusher";
+import * as S from "../src/combat/robotModels/strider";
+import { droneFrame } from "../src/summon/droneModel";
 
 let failed = 0;
 const fail = (m: string) => { failed++; console.log("FAIL " + m); };
@@ -36,6 +38,17 @@ const MODELS: [string, THREE.BufferGeometry, number, [number, number, number]][]
   ["crusher jaw", K.crusherJaw(1), 100, [0.1, 0.1, 0.25]],
   ["crusher thigh", K.crusherThigh(), 500, [0.15, 1.2, 0.15]],
   ["crusher shin", K.crusherShin(), 400, [0.15, 1.15, 0.16]],
+  ["attack drone", droneFrame(), 2500, [0.7, 0.4, 0.7]],
+  ["strider pelvis", S.striderPelvis(), 1000, [0.7, 0.35, 0.45]],
+  ["strider spine", S.striderSpine(), 1700, [1.5, 1.3, 0.35]],
+  ["strider disc", S.striderDisc(), 4000, [1.2, 1, 1.2]],
+  ["strider upper arm", S.striderUpperArm(1), 400, [0.2, 2, 0.2]],
+  ["strider forearm", S.striderForearm(-1), 400, [0.2, 2.3, 0.2]],
+  ["strider claw", S.striderClaw(), 120, [0.05, 0.75, 0.15]],
+  ["strider thigh", S.striderThigh(), 700, [0.2, 1.1, 0.25]],
+  ["strider shin", S.striderShin(), 400, [0.15, 1.1, 0.25]],
+  ["strider cannon", S.striderCannon(), 250, [0.1, 1.1, 0.15]],
+  ["strider foot", S.striderFoot(), 300, [0.15, 0.4, 0.15]],
 ];
 for (const [name, g, most, reach] of MODELS) {
   const p = g.getAttribute("position"), c = g.getAttribute("color"), n = g.getAttribute("normal"), tris = p.count / 3;

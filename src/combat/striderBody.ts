@@ -1,4 +1,4 @@
-// Draws a strider (sim: src/combat/strider.ts). Cosmetic. Built in the sim's own Rampart-sized metres and scaled by S
+// Draws a strider (sim: src/combat/strider.ts; its model: robotModels/strider.ts). Cosmetic. Built in the sim's own Rampart-sized metres and scaled by S
 // at the root, so every pose the walker solves lands where the legs are drawn.
 //
 // The look (Keith 2026-11-01): sci-fi, not construction. White cylindrical plates are the key feature, the mechanical
@@ -8,41 +8,31 @@
 // the hull a thin wide disc on a thin spine, leaning toward its prey, the shoulders on its rim; blades and claws on the
 // long arms, a grab-and-tear with a scary wind-up. A red seeker eye and laser running round the disc's rim (red is
 // seeking), a blue emitter under its front (blue is the weapon). Pipes and cables dangle off it, swaying
-// on springs (no physics). About 3k triangles.
+// on springs (no physics). One mesh per moving piece.
 import * as THREE from "three/webgpu";
 import type { LegPose } from "../mech/walker";
 import { STRIDER_FRAME, BEAM, SLAM, type Strider } from "./strider";
 import { glowMaterial } from "../weapons/ribbon";
-import { ROBOT_PALETTE } from "./robotShapes";
+import { ROBOT_PALETTE } from "./robotPalette";
+import { striderCannon, striderClaw, striderDisc, striderFoot, striderForearm, striderPelvis, striderShin, striderSpine, striderThigh, striderUpperArm } from "./robotModels/strider";
 import { footShapeOr } from "../fx/footprint";
 import { bakeFootFromObject } from "../fx/footprintMesh";
 import { drawBetweenTicks } from "../look/treeInterp";
 
-/** The robots' shared white palette (ROBOT_PALETTE in robotShapes.ts). */
+/** The robots' shared white palette (robotPalette.ts). */
 export const STRIDER_PALETTE = ROBOT_PALETTE;
 
 const P = STRIDER_PALETTE;
-const lit = (color: number, o: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.15, flatShading: true, ...o });
-const MAT = {
-  plate: lit(P.plate, { roughness: 0.42 }),
-  plateDim: lit(P.plateDim),
-  joint: lit(P.joint, { metalness: 0.45, roughness: 0.45 }),
-  dark: lit(P.dark, { metalness: 0.3, roughness: 0.6 }),
-  rod: lit(0x8d9196, { metalness: 0.7, roughness: 0.3 }),
-  seek: new THREE.MeshBasicMaterial({ color: P.seek, toneMapped: false }),
-};
+const PAINT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 });
+const CABLE = new THREE.MeshStandardMaterial({ color: P.dark, roughness: 0.6, metalness: 0.2 });
+const ROD = new THREE.CylinderGeometry(0.5, 0.5, 1, 6).translate(0, 0.5, 0), BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(0.5, 10, 8);
 
-// Unit shapes with their origin at the bottom (stretched from a joint toward the next) or centred.
-const cyl = (seg: number) => new THREE.CylinderGeometry(0.5, 0.5, 1, seg).translate(0, 0.5, 0);
-const ROD = cyl(6), SLEEVE = cyl(12), DRUM = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
-const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(0.5, 10, 8);
-const DISC = new THREE.CylinderGeometry(1, 1, 1, 28);
-// The disc's shallow lens: wide at the rim, narrowing to the middle (unit height, origin in the middle).
-const LENS_TOP = new THREE.CylinderGeometry(0.62, 1, 1, 32);
-const LENS_BOTTOM = new THREE.CylinderGeometry(1, 0.5, 1, 32);
-// A leg's peg: a white cuff tapering to the pad.
-const PEG = new THREE.CylinderGeometry(0.075, 0.035, 0.32, 10).translate(0, 0.16, 0);
+/** The model's geometries, built once and shared by every strider. */
+let built: ReturnType<typeof build> | null = null;
+const build = () => ({
+  pelvis: striderPelvis(), spine: striderSpine(), disc: striderDisc(), upperL: striderUpperArm(1), upperR: striderUpperArm(-1), foreL: striderForearm(1), foreR: striderForearm(-1),
+  claw: striderClaw(), thigh: striderThigh(), shin: striderShin(), cannon: striderCannon(), foot: striderFoot(),
+});
 const D2R = Math.PI / 180;
 
 function part(geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, size?: [number, number, number], at?: [number, number, number], rot?: [number, number, number]) {
@@ -73,11 +63,7 @@ function placeBone(m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, side: 
   m.scale.set(w, len, d);
 }
 
-interface Leg {
-  hip: THREE.Mesh; thigh: THREE.Mesh; thighSleeve: THREE.Mesh; knee: THREE.Mesh; kneeCap: THREE.Mesh;
-  shinA: THREE.Mesh; shinB: THREE.Mesh; shinSleeve: THREE.Mesh; hock: THREE.Mesh; cannon: THREE.Mesh; ram: THREE.Mesh;
-  foot: THREE.Group;
-}
+interface Leg { thigh: THREE.Mesh; shin: THREE.Mesh; cannon: THREE.Mesh; foot: THREE.Group }
 
 /** A cable between two anchors, sagging, its middle lagging on a spring; or a pipe hanging free from one (b null). */
 interface Cable { a: THREE.Object3D; b: THREE.Object3D | null; len: number; sag: number; segs: THREE.Mesh[]; mid: THREE.Vector3; vel: THREE.Vector3; r: number; init: boolean }
@@ -109,86 +95,50 @@ export class StriderBody {
     const F = STRIDER_FRAME;
     this.root.name = "strider";
     this.root.add(this.pelvis, this.torso);
-    // Hips: a dark block with a white drum across it.
-    part(BOX, MAT.dark, this.pelvis, [0.9, 0.34, 0.5]);
-    part(DRUM, MAT.plate, this.pelvis, [0.42, 1.3, 0.42], [0, 0.04, 0], [0, 0, Math.PI / 2]);
-    // The spine: three thin bare rods from the hips up to the disc, through a small white abdomen ring.
-    const T = this.torso;
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      part(ROD, MAT.rod, T, [0.06, F.head - 0.1, 0.06], [Math.sin(a) * 0.11, 0.05, Math.cos(a) * 0.11]);
-    }
-    part(SLEEVE, MAT.plate, T, [0.42, 0.14, 0.42], [0, F.waist, 0]);
-    part(SLEEVE, MAT.joint, T, [0.34, 0.05, 0.34], [0, F.waist - 0.04, 0]);
-    part(SLEEVE, MAT.plateDim, T, [0.3, 0.3, 0.3], [0, F.head * 0.55, 0]);
-    part(SLEEVE, MAT.joint, T, [0.38, 0.1, 0.38], [0, F.head - 0.2, 0]);
-    // The hull: a thin wide disc, a shallow lens (white above, dim below, a dark rim), leaning toward what it faces.
+    const G = (built ??= build()), T = this.torso;
+    part(G.pelvis, PAINT, this.pelvis);
+    part(G.spine, PAINT, T);
+    // The hull: a thin wide disc, leaning toward what it faces.
     this.disc.position.set(0, F.head, 0);
     T.add(this.disc);
     const D = this.disc, R = F.headR;
-    part(LENS_TOP, MAT.plate, D, [R, F.headH * 0.55, R], [0, F.headH * 0.3, 0]);
-    part(LENS_BOTTOM, MAT.plateDim, D, [R, F.headH * 0.6, R], [0, -F.headH * 0.25, 0]);
-    part(DISC, MAT.dark, D, [R * 1.025, 0.045, R * 1.025]);
-    part(DISC, MAT.plate, D, [R * 0.3, F.headH * 0.5, R * 0.3], [0, F.headH * 0.55, 0]);
-    part(DISC, MAT.joint, D, [R * 0.42, 0.05, R * 0.42], [0, -F.headH * 0.6, 0]);
-    for (let k = 0; k < 6; k++) {
-      // Dark ribs out across the top, and square vents between them.
-      const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-      part(BOX, MAT.dark, D, [0.05, 0.03, R * 0.62], [Math.sin(a) * R * 0.62, F.headH * 0.42, Math.cos(a) * R * 0.62], [0, a, 0]);
-      const b = a + Math.PI / 6;
-      part(BOX, MAT.joint, D, [0.16, 0.025, 0.12], [Math.sin(b) * R * 0.78, F.headH * 0.26, Math.cos(b) * R * 0.78], [0, b, 0]);
-    }
+    part(G.disc, PAINT, D);
     // The seeker: a red eye that runs round the disc's rim (its sweep), with its laser.
     this.eyeYaw = new THREE.Group();
     D.add(this.eyeYaw);
-    this.eye = part(BOX, MAT.seek, this.eyeYaw, [0.26, 0.05, 0.05], [0, 0, R + 0.02]);
+    // Its own material: each strider's eye pulses by what it's doing.
+    const seekMat = new THREE.MeshBasicMaterial({ color: P.seek, toneMapped: false });
+    this.eye = part(BOX, seekMat, this.eyeYaw, [0.26, 0.05, 0.05], [0, 0, R + 0.02]);
     this.eye.castShadow = false;
-    part(BOX, MAT.seek, this.eyeYaw, [0.05, 0.035, 0.04], [0.22, 0, R - 0.02]).castShadow = false;
-    part(BOX, MAT.seek, this.eyeYaw, [0.05, 0.035, 0.04], [-0.22, 0, R - 0.02]).castShadow = false;
+    part(BOX, seekMat, this.eyeYaw, [0.05, 0.035, 0.04], [0.22, 0, R - 0.02]).castShadow = false;
+    part(BOX, seekMat, this.eyeYaw, [0.05, 0.035, 0.04], [-0.22, 0, R - 0.02]).castShadow = false;
     this.laserMat = glowMaterial(P.seek, true);
     this.laser = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), this.laserMat);
     this.laser.position.set(0, 0, R + 0.02);
     this.laser.frustumCulled = false;
     this.eyeYaw.add(this.laser);
-    // The blue emitter under the disc's front: a dark collar, a blue core, a halo that grows with a charge.
+    // The blue emitter under the disc's front: a blue core, a halo that grows with a charge.
     const emit = new THREE.Group();
     emit.position.set(0, F.emitY - F.head, F.emitZ);
     D.add(emit);
-    part(SLEEVE, MAT.joint, emit, [0.24, 0.08, 0.24], [0, -0.02, 0]);
     this.emitCore = part(BALL, new THREE.MeshBasicMaterial({ color: P.beam, toneMapped: false }), emit, [0.15, 0.15, 0.15], [0, -0.04, 0]);
     this.emitCore.castShadow = false;
     this.haloMat = glowMaterial(P.beam, true);
     this.emitHalo = new THREE.Mesh(BALL, this.haloMat);
     this.emitHalo.position.set(0, -0.04, 0);
     emit.add(this.emitHalo);
-    // Shoulders on the disc's rim (on its tilt axis, so they stay put as it leans): a dark bracket from the rim, a
-    // square housing and a white cap.
-    for (const sx of [1, -1]) {
-      part(BOX, MAT.dark, T, [0.22, 0.12, 0.26], [sx * (F.headR - 0.02), F.shoulderY, 0]);
-      part(BOX, MAT.joint, T, [0.24, 0.3, 0.32], [sx * F.shoulderX, F.shoulderY, 0]);
-      part(SLEEVE, MAT.plate, T, [0.38, 0.1, 0.42], [sx * F.shoulderX, F.shoulderY + 0.14, 0]);
-    }
-    // Arms: very long, hanging nearly to the sand. A white sleeve over the upper arm's rod, a dark elbow, a white
-    // forearm with a long dark blade down its outside past the wrist, a blue cutter lamp at the wrist, three long
-    // hooked claws on hinges.
+    // Arms: very long, hanging nearly to the sand from the shoulders on the disc's rim, a blade down each forearm, a blue
+    // cutter lamp at the wrist, three hooked claws on hinges.
     const lampMat = new THREE.MeshBasicMaterial({ color: P.beam, toneMapped: false });
     for (const sx of [1, -1]) {
       const pivot = new THREE.Group();
       pivot.position.set(sx * F.shoulderX, F.shoulderY, 0);
       T.add(pivot);
-      part(BALL, MAT.joint, pivot, [0.24, 0.24, 0.24]);
-      part(ROD, MAT.rod, pivot, [0.08, F.upperArm, 0.08], [0, -F.upperArm, 0]);
-      part(SLEEVE, MAT.plate, pivot, [0.24, F.upperArm * 0.62, 0.24], [0, -F.upperArm * 0.78, 0]);
-      part(SLEEVE, MAT.dark, pivot, [0.26, 0.05, 0.26], [0, -F.upperArm * 0.5, 0]);
+      part(sx > 0 ? G.upperL : G.upperR, PAINT, pivot);
       const elbow = new THREE.Group();
       elbow.position.set(0, -F.upperArm, 0);
       pivot.add(elbow);
-      part(BALL, MAT.joint, elbow, [0.2, 0.2, 0.2]);
-      part(SLEEVE, MAT.plate, elbow, [0.2, F.foreArm * 0.85, 0.2], [0, -F.foreArm * 0.9, 0]);
-      // The blade: down the outside of the forearm and on past the claws, a white edge along it.
-      part(BOX, MAT.dark, elbow, [0.05, F.foreArm * 0.95, 0.2], [sx * 0.13, -F.foreArm * 1.18, -0.02]);
-      part(BOX, MAT.plate, elbow, [0.03, F.foreArm * 0.8, 0.04], [sx * 0.13, -F.foreArm * 1.25, 0.1]);
-      part(BOX, MAT.dark, elbow, [0.22, 0.22, 0.24], [0, -F.foreArm, 0]);
+      part(sx > 0 ? G.foreL : G.foreR, PAINT, elbow);
       const lamp = part(BOX, lampMat, elbow, [0.12, 0.05, 0.03], [0, -F.foreArm + 0.04, 0.125]);
       lamp.castShadow = false;
       const claws: THREE.Group[] = [];
@@ -198,42 +148,27 @@ export class StriderBody {
         hinge.position.set(Math.sin(a) * 0.08, -F.foreArm - 0.1, Math.cos(a) * 0.08);
         hinge.rotation.y = a;
         elbow.add(hinge);
-        // A long finger and its hooked tip, bending out from the wrist (the hinge's x rotation spreads it).
-        part(BOX, MAT.joint, hinge, [0.05, 0.45, 0.05], [0, -0.22, 0]);
-        part(BOX, MAT.plate, hinge, [0.045, 0.22, 0.045], [0, -0.5, -0.06], [0.7, 0, 0]);
+        part(G.claw, PAINT, hinge);
         claws.push(hinge);
       }
       this.arms.push({ pivot, elbow, claws, x: 0, z: 0, e: 0, spread: 0.3 });
     }
-    // Legs: no toes; each ends in a peg: a white tapered cuff on a dark pad.
+    // Legs: no toes; each ends in a peg.
     this.legs = [0, 1].map(() => {
       const foot = new THREE.Group();
       this.root.add(foot);
-      part(DRUM, MAT.dark, foot, [0.24, 0.07, 0.24], [0, 0.035, 0]);
-      part(PEG, MAT.plate, foot, [1, 1, 1], [0, 0.07, 0]);
+      part(G.foot, PAINT, foot);
       // Its print in the sand, from the pad's model (src/fx/footprint.ts; once, shared by every strider).
       footShapeOr("strider", () => bakeFootFromObject("strider", foot, 1, 0.05));
-      return {
-        hip: part(BALL, MAT.joint, this.root, [0.3, 0.3, 0.3]),
-        thigh: part(ROD, MAT.rod, this.root),
-        thighSleeve: part(SLEEVE, MAT.plate, this.root),
-        knee: part(BALL, MAT.joint, this.root, [0.22, 0.22, 0.22]),
-        kneeCap: part(DRUM, MAT.plate, this.root, [0.3, 0.1, 0.3]),
-        shinA: part(ROD, MAT.rod, this.root),
-        shinB: part(ROD, MAT.rod, this.root),
-        shinSleeve: part(SLEEVE, MAT.plateDim, this.root),
-        hock: part(BALL, MAT.joint, this.root, [0.16, 0.16, 0.16]),
-        cannon: part(SLEEVE, MAT.plate, this.root),
-        ram: part(ROD, MAT.joint, this.root),
-        foot,
-      };
+      return { thigh: part(G.thigh, PAINT, this.root), shin: part(G.shin, PAINT, this.root), cannon: part(G.cannon, PAINT, this.root), foot };
     });
     // Cables and pipes: two looping from under the disc down to the hips, a hose from each shoulder round the back of
     // the upper arm, and three pipes hanging free from under the disc's back and sides.
     const anchor = (parent: THREE.Object3D, x: number, y: number, z: number) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
     const cable = (a: THREE.Object3D, b: THREE.Object3D | null, len: number, sag: number, r: number) => {
       const segs: THREE.Mesh[] = [];
-      for (let k = 0; k < CABLE_SEGS; k++) { const m = part(ROD, MAT.dark, this.root); m.castShadow = false; segs.push(m); }
+      // A free pipe hangs straight: one piece.
+      for (let k = 0; k < (b ? CABLE_SEGS : 1); k++) { const m = part(ROD, CABLE, this.root); m.castShadow = false; segs.push(m); }
       this.cables.push({ a, b, len, sag, segs, mid: new THREE.Vector3(), vel: new THREE.Vector3(), r, init: false });
     };
     cable(anchor(D, 0.35, -F.headH * 0.5, -0.45), anchor(this.pelvis, 0.38, 0.05, -0.2), 0, 0.3, 0.06);
@@ -249,7 +184,7 @@ export class StriderBody {
 
   /** Parts by region, for the hold-V selector. */
   regions() {
-    return { legs: this.legs.flatMap((L) => [L.thigh, L.thighSleeve, L.shinA, L.shinB, L.shinSleeve, L.cannon, L.foot]), body: [this.torso, this.pelvis] };
+    return { legs: this.legs.flatMap((L) => [L.thigh, L.shin, L.cannon, L.foot]), body: [this.torso, this.pelvis] };
   }
 
   update(s: Strider, dt: number) {
@@ -328,24 +263,9 @@ export class StriderBody {
   }
 
   private pose(L: Leg, p: LegPose, side: THREE.Vector3) {
-    L.hip.position.copy(p.hip);
-    L.knee.position.copy(p.knee);
-    L.hock.position.copy(p.hock);
-    placeBone(L.thigh, p.hip, p.knee, side, 0.11, 0.11);
-    const a = V0.copy(p.hip).lerp(p.knee, 0.12), b = V1.copy(p.hip).lerp(p.knee, 0.72);
-    placeBone(L.thighSleeve, a, b, side, 0.3, 0.3);
-    // A cap on the knee, across the leg.
-    L.kneeCap.position.copy(p.knee);
-    L.kneeCap.quaternion.setFromUnitVectors(V2.set(0, 1, 0), side);
-    // The shin: two thin rods side by side, a dim sleeve over their middle.
-    const off = V3.copy(side).multiplyScalar(0.06);
-    placeBone(L.shinA, V0.copy(p.knee).add(off), V1.copy(p.hock).add(off), side, 0.06, 0.06);
-    placeBone(L.shinB, V0.copy(p.knee).sub(off), V1.copy(p.hock).sub(off), side, 0.06, 0.06);
-    placeBone(L.shinSleeve, V0.copy(p.knee).lerp(p.hock, 0.25), V1.copy(p.knee).lerp(p.hock, 0.7), side, 0.2, 0.17);
-    placeBone(L.cannon, p.hock, p.ankle, side, 0.11, 0.11);
-    // A ram behind, from the thigh's middle to the shin's.
-    const front = V2.subVectors(p.knee, p.hip).cross(side).normalize();
-    placeBone(L.ram, V0.copy(p.hip).lerp(p.knee, 0.4).addScaledVector(front, -0.14), V1.copy(p.knee).lerp(p.hock, 0.45).addScaledVector(front, -0.12), side, 0.05, 0.05);
+    placeBone(L.thigh, p.hip, p.knee, side, 1, 1);
+    placeBone(L.shin, p.knee, p.hock, side, 1, 1);
+    placeBone(L.cannon, p.hock, p.ankle, side, 1, 1);
     L.foot.position.copy(p.foot);
     L.foot.quaternion.copy(p.footQ);
   }
@@ -367,8 +287,8 @@ export class StriderBody {
     // Quadratic through a, mid, b (a pipe: a straight line to its tip).
     const end = cb.b ? b : cb.mid;
     V4.copy(a);
-    for (let i = 0; i < CABLE_SEGS; i++) {
-      const u = (i + 1) / CABLE_SEGS;
+    for (let i = 0; i < cb.segs.length; i++) {
+      const u = (i + 1) / cb.segs.length;
       const pt = cb.b ? quad(a, cb.mid, end, u, V5) : V5.copy(a).lerp(end, u);
       placeBone(cb.segs[i], V4, pt, X_AXIS, cb.r, cb.r);
       V4.copy(pt);

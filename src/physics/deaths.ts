@@ -21,6 +21,7 @@ export const DEATH_DEFAULTS = phoneDefaults({
   liveFor: 7,
   maxRagdolls: 30,
   bodyStays: 14,
+  deadShade: 0.62,
   floorSize: 120,
   ragdollsPerFrame: 6,
   reactorFling: 14,
@@ -36,15 +37,21 @@ export const DEATH_PARAMS: Param[] = [
   { key: "liveFor", label: "Bodies move for (s)", min: 1, max: 30, step: 0.5, group: "Death physics", tip: "Then they freeze where they lie" },
   { key: "maxRagdolls", label: "Moving bodies at once", min: 1, max: 200, step: 1, group: "Death physics", tip: "Past this the oldest freeze (the cost of the physics)" },
   { key: "bodyStays", label: "Bodies stay (s)", min: 2, max: 120, step: 1, group: "Death physics", tip: "Then they sink into the sand and are cleared" },
+  { key: "deadShade", label: "Dead robots' shade", min: 0.1, max: 1, step: 0.02, group: "Death physics", tip: "How bright a dead robot's paint stays: lower is more burnt out, so the dead don't read as the living" },
   { key: "reactorFling", label: "Reactor blast throws the wreck (m/s)", min: 0, max: 60, step: 0.5, group: "Death physics", tip: "Keith 2026-11-06: a big walker's, weapon quad's or strider's reactor going up blows its own wreck apart, this fast near the hull" },
   { key: "blastTumble", label: "Tumble (rad/s per m/s up)", min: 0, max: 3, step: 0.05, group: "Blast launch", tip: "Extra spin on a body a blast throws up (src/game/blastLaunch.ts)" },
   { key: "floorSize", label: "Physics floor (m)", min: 40, max: 300, step: 10, group: "Death physics", tip: "Size of the patch of dunes the physics knows, centred on the camera" },
   { key: "ragdollsPerFrame", label: "New ragdolls per frame", min: 1, max: 60, step: 1, group: "Performance", tip: "Deaths past this in one frame wait their turn, flying on as they were thrown, and get their physics a frame or two later (perf pass 1: a barrage killing dozens at once made the physics spike to hundreds of ms). The cap on moving bodies is under Death physics" },
 ];
 
+/** A model a part wears: its name (DeadDraw's list), its place in the part's own frame, and its tint. */
+export interface Wear { model: string; at: [number, number, number]; rot: [number, number, number, number]; scale: [number, number, number]; tint: number }
+
 /** A box part in a body's own frame (origin at its feet, facing +Z), optionally turned (a quaternion x y z w). */
 export interface PartSpec {
   half: [number, number, number]; at: [number, number, number]; color: number; mass?: number; rot?: [number, number, number, number];
+  /** Models drawn for it in place of its box. */
+  wear?: Wear[];
   /** More boxes welded to this part (heavy bodies only), placed in the same frame as the part. */
   extra?: { half: [number, number, number]; at: [number, number, number]; rot?: [number, number, number, number]; mass?: number }[];
 }

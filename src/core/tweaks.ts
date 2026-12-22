@@ -5,7 +5,9 @@
 // and which slider groups belong to each. The panel opens on the topic buttons only; picking one, or selecting the
 // thing in the scene (hold V, src/core/select.ts), shows just its groups. "All" shows everything.
 
+import { typing } from "./input";
 import { PHONE_PRESET, phoneLite } from "./phoneQuality";
+
 export interface Param {
   key: string;
   label: string;
@@ -42,6 +44,8 @@ export interface PanelOptions<V extends Values> {
   defaults: Readonly<V>;
   actions?: Action[];
   topics?: Topic[];
+  /** Starts folded to a button, with the controls line hidden (T or the button brings both): a lab played as the game. */
+  tuck?: boolean;
   onChange?: (key: keyof V & string) => void;
   /** Called when the shown topic changes (null = none, "all" = everything). */
   onFocus?: (topic: string | null) => void;
@@ -89,9 +93,30 @@ export function tweakPanel<V extends Values>(o: PanelOptions<V>) {
   head.className = "panel-head";
   const title = document.createElement("strong");
   title.textContent = o.title;
-  const fold = button("Tune", () => root.classList.toggle("open"));
+  const fold = button("Tune", () => (tuck ? setTucked(!tucked) : root.classList.toggle("open")));
   head.append(title, fold);
   root.appendChild(head);
+
+  // The played lab starts with a clear screen: the panel folded to its button and the controls line hidden, until T, the
+  // button, or a hold-V click asks for sliders. Remembered per lab.
+  root.classList.toggle("tucks", !!o.tuck);
+  const tuck = !!o.tuck, tuckKey = `${storeKey}:tuned`;
+  let tucked = false;
+  const setTucked = (on: boolean, remember = true) => {
+    tucked = on;
+    root.classList.toggle("tucked", on);
+    document.documentElement.classList.toggle("tucked", on);
+    fold.textContent = on ? "Tune · help (T)" : "Hide (T)";
+    if (remember) try { localStorage.setItem(tuckKey, on ? "0" : "1"); } catch { /* storage blocked */ }
+  };
+  if (tuck) {
+    let open = false;
+    try { open = localStorage.getItem(tuckKey) === "1"; } catch { /* storage blocked */ }
+    setTucked(!open, false);
+    addEventListener("keydown", (e) => {
+      if (e.code === "KeyT" && !e.repeat && !typing(e) && !e.ctrlKey && !e.metaKey) setTucked(!tucked);
+    });
+  }
 
   const body = document.createElement("div");
   body.className = "panel-body";
@@ -212,7 +237,7 @@ export function tweakPanel<V extends Values>(o: PanelOptions<V>) {
     hint.hidden = id !== null;
     tools.hidden = id === null;
     title.textContent = t ? `${o.title} · ${t.label}` : o.title;
-    if (id !== null) root.classList.add("open");
+    if (id !== null) { root.classList.add("open"); if (tucked) setTucked(false); }
     o.onFocus?.(id);
   }
   focus(focused);

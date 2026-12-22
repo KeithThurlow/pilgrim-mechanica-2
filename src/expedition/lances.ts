@@ -15,6 +15,7 @@ import type { Param } from "../core/tweaks";
 import type { RivalLevel } from "../combat/rivalAi";
 import { hash4, rng } from "../world/pois";
 import { DEPTH_GROUP, scaled } from "./depth";
+import { POINTS, WALKED_IN, type Gate } from "./pacing";
 
 export const LANCE_DEFAULTS = {
   lancePacks: 1,
@@ -33,10 +34,13 @@ export const LANCE_DEFAULTS = {
   lanceRaidSize: 2,
   lanceArena: 80,
   lanceGiveUp: 320,
+  lanceRange: 32,
+  lanceFire: 46,
   fieldMechMax: 4,
   lanceDrops: 0,
   lanceUp: -1,
   lanceHull: 1,
+  lanceHullNear: 0.65,
   campMechChance: 0.3,
   campMechWake: 140,
   campMechArena: 60,
@@ -70,6 +74,8 @@ export const LANCE_PARAMS: Param[] = [
   { key: "lanceRaidSize", label: "Mech raid size (mechs)", min: 1, max: 4, step: 1, group: G, tip: "× the lance size depth multiplier" },
   { key: "lanceArena", label: "Fights within (m of the mech)", min: 20, max: 200, step: 5, group: G, tip: "A lance on the field keeps inside this circle round you" },
   { key: "lanceGiveUp", label: "Gives up past (m)", min: 100, max: 1000, step: 10, group: G, tip: "Leave a lance this far behind and it goes back to wandering" },
+  { key: "lanceRange", label: "Fights no further off than (m)", min: 0, max: 90, step: 1, group: G, tip: "Bandit mechs, fortress mechs and high value targets out in the field close to this even with long guns, so they are on the screen and in your guns' reach (0: their weapons' own range, 60 m and more for a rail or a mortar)" },
+  { key: "lanceFire", label: "Fires from no further off than (m)", min: 0, max: 100, step: 1, group: G, tip: "The same mechs hold fire past this, so nothing hits you from off the screen (0: their weapons' own range; your minigun reaches 45 m)" },
   { key: "fieldMechMax", label: "Bandit mechs on the field at most", min: 1, max: 8, step: 1, group: G, tip: "Lances and camp guards together (fortress mechs and HVTs not counted)" },
   { key: "lanceDrops", label: "Items a bandit mech drops", min: 0, max: 6, step: 1, group: G, tip: "Random items on top of its hulk (Keith 2026-11-16: mech kills are salvaged instead, Loot and cargo › Mech salvage; was 1)" },
   { key: "campMechChance", label: "Camps with a guard mech (share)", min: 0, max: 1, step: 0.01, group: G, tip: "At the road; × the depth multiplier (capped at 90%)", onRelease: true },
@@ -80,6 +86,7 @@ export const LANCE_PARAMS: Param[] = [
   { key: "lanceVetAt", label: "Veteran brains from danger", min: 0, max: 2, step: 0.05, group: H, tip: "Below this they are Recruits (slow aim)" },
   { key: "lanceAceAt", label: "Ace brains from danger", min: 0, max: 3, step: 0.05, group: H },
   { key: "lanceHull", label: "Hull ×", min: 0.2, max: 5, step: 0.05, group: H, tip: "On top of their level's hull share" },
+  { key: "lanceHullNear", label: "Hull × at the road", min: 0.2, max: 1, step: 0.05, group: H, tip: "Rising to 1 where the veterans start (2026-12-22: a mech at the road had up to 40% more hull than a fresh one of yours)" },
   { key: "lancePacksFar", label: "Bandit lances × at full depth", min: 1, max: 5, step: 0.05, group: DEPTH_GROUP },
   { key: "lanceSizeFar", label: "Bandit lance size × at full depth", min: 1, max: 4, step: 0.05, group: DEPTH_GROUP },
   { key: "campMechChanceFar", label: "Camp guard mechs × at full depth (chance)", min: 1, max: 5, step: 0.05, group: DEPTH_GROUP, onRelease: true },
@@ -94,7 +101,8 @@ export function mechGrade(v: LanceValues, danger: number): MechGrade {
   return {
     up: Math.round(v.lanceUp + v.lanceUpFar * Math.min(1.5, d)),
     ai: d >= v.lanceAceAt ? "ace" : d >= v.lanceVetAt ? "veteran" : "recruit",
-    hull: v.lanceHull,
+    // A starting mech meets these near the road: a lighter hull there, all of it from where the veterans start.
+    hull: v.lanceHull * (v.lanceHullNear + (1 - v.lanceHullNear) * Math.min(1, d / Math.max(0.05, v.lanceVetAt))),
   };
 }
 
@@ -122,7 +130,7 @@ export interface Lance {
   seed: number;
 }
 
-export interface LanceMe { x: number; z: number; out: boolean; loud: boolean; danger: number }
+export interface LanceMe { x: number; z: number; out: boolean; loud: boolean; danger: number; gate?: Gate; standoff?: number }
 export type LanceEvent = { type: "engage"; lance: Lance };
 
 export class LanceField {
@@ -168,7 +176,7 @@ export class LanceField {
   hunt(kind: "raid" | "scout", m: LanceMe, r0: number, r1: number): Lance | null {
     const at = this.ring(m.x, m.z, r0, r1);
     if (!at) return null;
-    const n = kind === "raid" ? this.v.lanceRaidSize * scaled(this.v.lanceSizeFar, m.danger) : this.size(m.danger);
+    const n = kind === "raid" ? this.v.lanceRaidSize * scaled(this.v.lanceSizeFar, m.danger) : m.danger < 0.5 ? 1 : this.size(m.danger); // a first fight near the road is one mech, a duel
     return this.add(kind, at.x, at.z, n, "hunt", at.a + Math.PI, m.danger);
   }
 
@@ -206,6 +214,8 @@ export class LanceField {
         l.turn -= dt;
         if (l.turn <= 0) { l.turn = 6 + 12 * this.rand(); l.heading += (this.rand() - 0.5) * 2.2; }
       }
+      // Not let in yet (src/expedition/pacing.ts): it waits at a distance. A mech raid was let in when it set out.
+      if (m.gate && l.state === "hunt" && l.kind !== "raid" && d < v.lanceEngage + (m.standoff ?? 0) && d > v.lanceEngage * WALKED_IN && !m.gate(l.id, l.n * POINTS.mech)) continue;
       const nx = l.x + Math.sin(l.heading) * l.speed * dt, nz = l.z + Math.cos(l.heading) * l.speed * dt;
       if (l.state !== "hunt" && this.avoid(nx, nz)) { l.heading += Math.PI * (0.6 + 0.4 * this.rand()); continue; }
       l.x = nx; l.z = nz;

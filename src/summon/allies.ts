@@ -24,7 +24,7 @@ import { robotFootfall } from "../combat/robotPrints";
 import { robotRagdoll } from "../physics/bodies";
 import { splashBlast } from "../game/splash";
 import type { DeathPhysics } from "../physics/deaths";
-import { SUMMON_PAINT } from "./dronesDraw";
+import { SUMMON_PAINT } from "./summonPaint";
 
 export const ALLY_DEFAULTS = {
   compCount: 0,
@@ -159,7 +159,7 @@ export class Allies {
     if (deaths) {
       sw.hideDead = true;
       sw.onDeath = (i, nx, nz, speed) => {
-        const { parts, joints } = robotRagdoll(sw, i, SUMMON_PAINT.plate, SUMMON_PAINT.dark);
+        const { parts, joints } = robotRagdoll(sw, i, SUMMON_PAINT.plate, SUMMON_PAINT.dark, SUMMON_PAINT.plate);
         deaths.ragdoll(parts, joints, sw.px[i], sw.py[i], sw.pz[i], sw.heading[i], { x: sw.vx[i] * 0.3, y: 0, z: sw.vz[i] * 0.3 }, nx, nz, sw.kind[i] === SMALL ? Math.max(3, speed) : Math.max(1, sw.deathFling[i]), 0, sw.deathUp[i]);
       };
     }
