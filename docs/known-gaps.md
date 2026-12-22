@@ -23,8 +23,6 @@ Things that exist in a partial or stand-in form, or that couldn't be done yet. R
   and screenshotted headless. The first `npm install` on Keith's PC creates the lockfile.
 - **Headless shots are WebGL on a software renderer**, so their frame times mean nothing; real numbers come from
   Keith's PC.
-- **No ambient occlusion pass**: crevices only get the AO baked into the Rampart's vertex colours. A screen-space AO
-  (Three's GTAO node) would ground the mech and the dunes further.
 - **Shadows stop at the edge of the shadow area** (it follows the focus and grows with zoom); with a very low sun,
   far dunes don't shadow.
 - **The walk may still not match the old lab's feel**: push-off now rolls over hinged toes and the Rampart has a

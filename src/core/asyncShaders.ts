@@ -57,8 +57,9 @@ export function asyncShaders(renderer: THREE.WebGPURenderer, async: boolean): Sh
   const get = pl.getForRender.bind(pl);
   pl.updateForRender = (ro: unknown) => {
     const before = pl.caches.size, gen = stats.frameGenMs, t0 = performance.now();
-    const mat = (ro as { material?: object }).material;
-    get(ro, async && !(mat && mustDraw.has(mat)) ? sink : null);
+    // Full-screen passes build at once too: one skipped would leave the screen black (src/look/finish.ts).
+    const { material: mat, object } = ro as { material?: object; object?: { isQuadMesh?: boolean } };
+    get(ro, async && !object?.isQuadMesh && !(mat && mustDraw.has(mat)) ? sink : null);
     if (sink.length) sink.length = 0;
     const n = pl.caches.size - before;
     if (n > 0) { stats.frameNew += n; stats.frameMs += performance.now() - t0 - (stats.frameGenMs - gen); }
