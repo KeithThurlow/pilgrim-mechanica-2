@@ -11,7 +11,8 @@ import { StriderBody } from "../../src/combat/striderBody";
 import { CarSim, carValues, type CarKind } from "../../src/vehicles/car";
 import { CarBody } from "../../src/vehicles/carBody";
 import { Drones, DRONE_DEFAULTS } from "../../src/summon/drones";
-import { DronesDraw, SUMMON_PAINT } from "../../src/summon/dronesDraw";
+import { DronesDraw } from "../../src/summon/dronesDraw";
+import { SUMMON_PAINT } from "../../src/summon/summonPaint";
 
 export interface Shown { group: THREE.Group; update(dt: number, yaw: number): void; tris(): number }
 export interface EnemyEntry { id: string; label: string; /** Across, and the height to look at (m). */ size: number; look: number; make(field: DuneField): Shown }

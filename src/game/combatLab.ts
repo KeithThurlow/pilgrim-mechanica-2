@@ -45,6 +45,7 @@ import { MechUnit, MECH_DEFAULTS, MECH_PARAMS } from "./mechUnit";
 import { POISE_TOPIC } from "./poise";
 import { DeathPhysics, DEATH_DEFAULTS, DEATH_PARAMS, initPhysics } from "../physics/deaths";
 import { DeadDraw } from "../physics/deadDraw";
+import { robotModel, ROBOT_DEAD_CAPS } from "../combat/robotModels";
 import { TARGET_DEFAULTS, TARGET_PARAMS, enemiesOf, type TargetCandidate, type Lock } from "./targeting";
 import type { Filter } from "./register";
 import { mechOwner } from "./registerOwners";
@@ -192,7 +193,7 @@ export async function combatLab<E extends object>(o: CombatLabOptions<E>): Promi
     patchMs = performance.now() - t0; patchN += patchAsked; patchAsked = 0;
   };
   bf.onGround = groundChanged;
-  const deadDraw = new DeadDraw(deaths);
+  const deadDraw = new DeadDraw(deaths, robotModel, ROBOT_DEAD_CAPS);
   scene.add(deadDraw.group);
 
   const body = await RampartBody.load(toon);

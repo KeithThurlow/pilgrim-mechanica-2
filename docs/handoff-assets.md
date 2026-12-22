@@ -31,12 +31,10 @@ Plan, review and order: `docs/asset-pipeline.md`. Branch `claude/project-thread-
   (the bus's bulbs are the body's own `glow`, keep them). Turrets are still code.
 
 - Enemy models (2026-12-22, the model review): built in code, not Blender (`docs/systems/enemies.md`, Enemy models).
-  Robots PR 399, excavator PR 400, crusher PR 402, strider next to merge. Each: pieces in `src/combat/robotModels/`,
+  Robots PR 399, excavator PR 400, crusher PR 402, strider PR 404, attack drone and dead robots next to merge. Each: pieces in `src/combat/robotModels/`,
   an entry in `labs/bestiary/enemies.ts`, a line in `tools/enemymodels-check.ts`.
 
 ## Next, in order
-1. Attack drones (`src/summon/dronesDraw.ts` `frameGeometry`), then dead robots wearing their models
-   (`src/physics/deadDraw.ts` draws plain boxes).
-2. War rig, tank and party bus (`src/vehicles/carBody.ts` `buildWarRig`, `buildTank`, `buildBus`; keep the bus's glow
+1. War rig, tank and party bus (`src/vehicles/carBody.ts` `buildWarRig`, `buildTank`, `buildBus`; keep the bus's glow
    bulbs and draw no extra random numbers), and the box turrets on the other war band vehicles.
-3. Second pass on the kit weapons (`docs/asset-pipeline.md`); rerun the icons after any weapon change.
+2. Second pass on the kit weapons (`docs/asset-pipeline.md`); rerun the icons after any weapon change.

@@ -36,6 +36,7 @@ import { PATCH_PAD, TerrainStreamer, STREAM_DEFAULTS, STREAM_PARAMS } from "../.
 import { CraterLayer, CRATER_DEFAULTS, CRATER_PARAMS } from "../../src/world/craters";
 import { DeathPhysics, DEATH_DEFAULTS, DEATH_PARAMS, initPhysics } from "../../src/physics/deaths";
 import { DeadDraw } from "../../src/physics/deadDraw";
+import { robotModel, ROBOT_DEAD_CAPS } from "../../src/combat/robotModels";
 import { DesertLook, LOOK_DEFAULTS, LOOK_PARAMS, LIGHT_GROUPS } from "../../src/world/look";
 import { WALKER_DEFAULTS, WALKER_PARAMS } from "../../src/mech/walkerTuning";
 import { UPPER_DEFAULTS, UPPER_PARAMS, type Aim, type Trigger } from "../../src/mech/upper";
@@ -220,7 +221,7 @@ const groundRec = workerWanted() ? new GroundRecorder({ V, field, route, craters
 await initPhysics();
 const deaths = new DeathPhysics(V, field);
 deathsRef = deaths;
-const deadDraw = new DeadDraw(deaths);
+const deadDraw = new DeadDraw(deaths, robotModel, ROBOT_DEAD_CAPS);
 scene.add(deadDraw.group);
 let craterPatches = 0;
 const groundChanged = (x0: number, z0: number, x1: number, z1: number) => { groundGrid.invalidate(x0, z0, x1, z1); streamer.queuePatch(x0, z0, x1, z1); craterPatches++; deaths.groundChanged(x0, z0, x1, z1); escortsRef?.invalidate(x0, z0, x1, z1); };
