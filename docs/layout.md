@@ -8,7 +8,8 @@ docs/systems/           what each system is now, by area
 docs/changes/           one note per change (archive/: October and November 2026)
 reports/                Keith's in-lab reports and your replies (in git, so any agent can pick them up; delete one when fixed)
 index.html              lab hub
-labs/<name>/            one page per system (index.html + main.ts)
+labs/<name>/            one page per system (index.html + main.ts); labs/convoy/ is the game: values (tuning, sliders, topics), start (start flags),
+                        demo (the demo's driving), pickables (hold-V), main (wiring, the tick)
 src/core/               app (renderer, loop), clock (the game tick), hud (frame time), tweaks (slider panel), input
 src/ecs/                the ECS core: world (ids, columns, queries, systems, events), components (shared ones), snapshot
 src/world/              noise, terrain (the dune height function), chunks (streaming, the shadow-only terrain copy) + chunkFill (their vertex maths, also run in the sim worker), chunkGround

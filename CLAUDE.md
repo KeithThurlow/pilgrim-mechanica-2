@@ -103,6 +103,7 @@ desert look direction. What came from where: `docs/decisions.md`.
 - `npm run smoke`: opens every lab and the convoy lab's main situations in a headless browser and fails on any error, missing
   file or tuning value nobody set (about 4 minutes; `-- --quick` eight pages; `-- convoy duel` some; `-- --draw` renders
   too). Before merging: `--quick`, or the labs you touched. The checks can't see a broken page; this can.
+- `tools/start-probe.mjs`: moved code in the game page? The same state from 44 starts, before and after, says it plays the same.
 - `npm run build`: typecheck + production build to `dist/`. `npm run shots`: screenshots of the labs into `shots/`
   (needs a build; `npx playwright install chromium` once, or `CHROME=<path>` for an installed one).
 - `npm run icons`: inventory pictures rendered from the item models into `public/icons/` and `src/ui/iconList.ts`
@@ -125,7 +126,8 @@ controls: `docs/lab-flags.md`; grep it for the lab or flag you need. The ones ev
 
 File by file: `docs/layout.md`. The folders:
 
-- `labs/<name>/`: one page per system; `labs/convoy/` is the whole game. `tools/`: `*-check.ts` headless checks, probes,
+- `labs/<name>/`: one page per system; `labs/convoy/` is the whole game (`values.ts` tuning, `start.ts` start
+  flags, `main.ts` wiring and tick). `tools/`: `*-check.ts` headless checks, probes,
   screenshots, model scripts. `reports/`: Keith's in-lab reports. `public/models/`: GLBs.
 - `src/core/` app, clock, sliders, HUD, input · `src/ecs/` the ECS core · `src/sim/` the sim worker · `src/world/`
   ground, chunks, craters, light · `src/mech/` walker, upper body, rig · `src/game/` rules and the battlefield, targeting,

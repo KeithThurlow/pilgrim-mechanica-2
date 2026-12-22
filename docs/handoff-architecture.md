@@ -4,6 +4,27 @@ Plan: `docs/architecture-review.md` (§5 stages, §4 target, §4.6 rates and thr
 drawn as fast as the graphics allow (144+, ideally 200+), interpolated; don't wait on him; one PR per stage, merged when
 `npm test` passes, each with a play checklist; big behaviour changes behind a flag.
 
+## December 2026 review (Claude 2026-12-22; Keith: "make improvements as you see fit")
+
+The structure is sound: 457 files in `src/` with one import cycle (`fx/dentRule` and `fx/footprint`), simulation apart from
+drawing, random numbers in the rules seeded. What was slowing work down was round the code, not in it. Done: the shared record split (`docs/changes/`),
+`npm run smoke` and `?strict`, dents-check off the wall clock, the game page split (`labs/convoy/`), `tools/start-probe.mjs`.
+
+**Recommended: leave stage 7d (the rules in the worker) until a phone says it's needed.** In the siege on the phone preset
+(`labs/convoy/?siege=80&manual&lite=1&norender`, cloud box, 2026-12-22) a tick is 6.5 ms on average, 9.4 at 95%, 12.4 at 99%, out of 33;
+November's notes had 10.5 to 11.5 and 25 to 28 (another box, so compare loosely). Its dearest frames are spread over
+craters, ground reads, loot and effects, with no one cause. 7d is the riskiest change left (rounds would leave muzzles worked
+out without the model, so aim shifts a little) and would buy little. What decides it: Keith's phone, `labs/convoy/?siege=80`, the
+HUD's fps, `sim` and `submit`. If `sim` is over about 15 ms there, 7d is next; if `submit` or gpu is the larger, drawing is.
+
+Next, in order:
+1. The rest of `labs/convoy/main.ts`: the bay, shop and save block (one `homeBase.ts`), then the tick's input block. Then the
+   game loop can be built without a page and run headless, which co-op needs before it needs 7d.
+2. `src/weapons/arsenal.ts` (1,600 lines): the sword and the rail cannon out into files, as energy, fire and strikes are.
+   `src/mech/walker.ts` (3,000) and `src/combat/robots.ts` (2,500) are long but each is one sim: leave them.
+3. Values: 41 casts of the tuning object hide a lab missing a system's defaults from the compiler; `?strict` catches it at
+   run time. Remove a cast when you touch its file.
+
 ## Done
 - Stage 1, one clock: `src/core/clock.ts` (fixed or frame-locked; `run(raw, fn)`, `alpha`, `every(n)`), `App.clock`,
   `?tick=N`; `tools/clock-check.ts`. Default still frame-locked: a fixed tick judders until drawing interpolates (stage 6).
@@ -112,7 +133,7 @@ drawn as fast as the graphics allow (144+, ideally 200+), interpolated; don't wa
   (numbers will shift a little), then MechUnit can run without three's scene and step in the worker (7d). MechUnit
   still builds its MechFxView itself (imports it); 7d hands a recorder instead.
 
-## Next, in order
+## Next, in order (November; see the December review above first)
 - The 60 Hz tick is the only clock (Keith 2026-11-07). Left: the tool labs (terrain, parts, armoury, inventory, pose,
   stress) move their camera in the tick; split them like the walker lab when it matters. Still per tick: droids'
   visors and lasers, crusher and strider fx.

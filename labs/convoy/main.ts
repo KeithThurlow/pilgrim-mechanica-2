@@ -19,6 +19,8 @@
 // (start out with little fuel left), ?depth=metres (start out that far off the road, for the depth rings), ?loot=N (that much scrap at risk), ?nearcamp[=metres] (just outside the nearest swarm camp, or that far from it), ?crusher[=metres] (that close to the nearest salvage site a crusher grazes on); factions: ?banditcamp[=metres] (just outside the nearest bandit camp), ?clash (a robot pack on its way into the nearest bandit camp, both out of your sight: watch the radar flicker, then the wreckage), ?warband (a war band column a few hundred metres ahead, hunting you); ?fortress[=metres] / ?hub[=metres] (that far from the nearest bandit fortress or manufacturing hub, 150 m by default).
 // The plough (Keith 2026-10-26): a giant bulldozer at the very front cuts the road and throws the sand into berms;
 // ?watch=plough follows its blade, ?crest[=metres] starts with the blade that far (18 m) short of a big dune crest.
+// The page's parts: values.ts (every tuning value, slider and topic), start.ts (where the start flags put you), demo.ts (the
+// demo's driving), pickables.ts (what hold-V selects); here the wiring and the tick.
 import { canvasRect } from "../../src/core/canvasRect";
 import { hitStop } from "../../src/game/hitStop";
 import { energyHud, reactorHud } from "../../src/ui/energyBar";
@@ -28,73 +30,62 @@ import * as THREE from "three/webgpu";
 import { createApp } from "../../src/core/app";
 import { installReport } from "../../src/core/report";
 import { Selector } from "../../src/core/select";
-import { tweakPanel, type Param } from "../../src/core/tweaks";
+import { tweakPanel } from "../../src/core/tweaks";
 import { Keys, typing } from "../../src/core/input";
-import { IsoCamera, ISO_DEFAULTS, ISO_PARAMS } from "../../src/core/isoCamera";
-import { DuneField, TERRAIN_DEFAULTS, TERRAIN_PARAMS } from "../../src/world/terrain";
-import { PATCH_PAD, TerrainStreamer, STREAM_DEFAULTS, STREAM_PARAMS } from "../../src/world/chunks";
-import { CraterLayer, CRATER_DEFAULTS, CRATER_PARAMS } from "../../src/world/craters";
-import { DeathPhysics, DEATH_DEFAULTS, DEATH_PARAMS, initPhysics } from "../../src/physics/deaths";
+import { IsoCamera } from "../../src/core/isoCamera";
+import { DuneField, TERRAIN_PARAMS } from "../../src/world/terrain";
+import { PATCH_PAD, TerrainStreamer } from "../../src/world/chunks";
+import { CraterLayer } from "../../src/world/craters";
+import { DeathPhysics, initPhysics } from "../../src/physics/deaths";
 import { DeadDraw } from "../../src/physics/deadDraw";
 import { robotModel, ROBOT_DEAD_CAPS } from "../../src/combat/robotModels";
-import { DesertLook, LOOK_DEFAULTS, LOOK_PARAMS, LIGHT_GROUPS } from "../../src/world/look";
-import { WALKER_DEFAULTS, WALKER_PARAMS } from "../../src/mech/walkerTuning";
-import { UPPER_DEFAULTS, UPPER_PARAMS, type Aim, type Trigger } from "../../src/mech/upper";
+import { DesertLook } from "../../src/world/look";
+import { type Aim, type Trigger } from "../../src/mech/upper";
 import type { MoveCommand } from "../../src/mech/walker";
 import { LEG_TYPES } from "../../src/mech/legTypes";
 import { RampartBody, mechLegType } from "../../src/mech/rampart";
-import { QUEST_FLAGS } from "../../src/quests/questLoop";
-import type { Lair } from "../../src/quests/hvt";
-import { ToonLook, TOON_DEFAULTS, TOON_PARAMS } from "../../src/look/toon";
-import { DENT_DEFAULTS, DENT_PARAMS } from "../../src/fx/dents";
-import { MINIGUN_FX_DEFAULTS, MINIGUN_FX_PARAMS } from "../../src/fx/minigun";
-import { DUST_DEFAULTS, DUST_PARAMS } from "../../src/fx/dust";
-import { SFX_DEFAULTS, SFX_PARAMS } from "../../src/audio/sfx";
+import { ToonLook } from "../../src/look/toon";
 import { Battlefield } from "../../src/game/battlefield";
-import { MechUnit, MECH_DEFAULTS, MECH_PARAMS } from "../../src/game/mechUnit";
-import { POISE_TOPIC } from "../../src/game/poise";
+import { MechUnit } from "../../src/game/mechUnit";
 import { loadoutLevel } from "../../src/combat/rivalKit";
-import { ConvoyRoute, ROUTE_DEFAULTS, ROUTE_PARAMS } from "../../src/convoy/route";
-import { Convoy, PLATFORM_DEFAULTS, PLATFORM_PARAMS } from "../../src/convoy/platform";
-import { Crane, CRANE_DEFAULTS, CRANE_PARAMS } from "../../src/convoy/crane";
-import { CraneCarry, CARRY_DEFAULTS, CARRY_PARAMS } from "../../src/convoy/carry";
-import { Airlift, AIRLIFT_DEFAULTS, AIRLIFT_PARAMS, AIRLIFT_GROUP, type AirliftCommand } from "../../src/convoy/airlift";
+import { ConvoyRoute } from "../../src/convoy/route";
+import { Convoy } from "../../src/convoy/platform";
+import { Crane } from "../../src/convoy/crane";
+import { CraneCarry } from "../../src/convoy/carry";
+import { Airlift, type AirliftCommand } from "../../src/convoy/airlift";
 import { AirliftDraw } from "../../src/convoy/airliftDraw";
 import { AirliftHud } from "../../src/convoy/airliftHud";
-import { DECK_DEFAULTS, DECK_PARAMS, deckLayout, walkToSpot, MECH_PUSH_R } from "../../src/convoy/deck";
+import { MECH_PUSH_R } from "../../src/convoy/deck";
 import { PlatformBody } from "../../src/convoy/platformBody";
 import { CraneBody } from "../../src/convoy/craneBody";
-import { TRAIN_DEFAULTS, TRAIN_PARAMS, bridgeSpans, type Span } from "../../src/convoy/train";
-import { TRACK_DEFAULTS, TRACK_PARAMS } from "../../src/convoy/tracks";
-import { ConvoySound, CONVOY_SOUND_DEFAULTS, CONVOY_SOUND_PARAMS, CONVOY_SOUND_GROUP } from "../../src/convoy/convoySound";
-import { PIPE_DEFAULTS, PIPE_PARAMS } from "../../src/convoy/pipes";
-import { ConvoyTrail, TRAIL_DEFAULTS, TRAIL_PARAMS } from "../../src/convoy/trail";
-import { EscortGroup, ESCORT_DEFAULTS, ESCORT_PARAMS } from "../../src/convoy/escort";
+import { bridgeSpans, type Span } from "../../src/convoy/train";
+import { ConvoySound } from "../../src/convoy/convoySound";
+import { ConvoyTrail } from "../../src/convoy/trail";
+import { EscortGroup } from "../../src/convoy/escort";
 import { EscortBodies } from "../../src/convoy/escortBody";
 import { escortsRemote } from "../../src/sim/escortsRemote";
 import { BridgeBody } from "../../src/convoy/bridgeBody";
-import { Defence, DEFENCE_DEFAULTS, DEFENCE_PARAMS } from "../../src/convoy/defence";
+import { Defence } from "../../src/convoy/defence";
 import { DefenceBody } from "../../src/convoy/defenceBody";
-import { ConvoyGuns, GUARD_DEFAULTS, GUARD_PARAMS, GUARD_GROUPS } from "../../src/convoy/guard";
-import { Guardians, GUARDIAN_DEFAULTS, GUARDIAN_PARAMS, GUARDIAN_GROUPS } from "../../src/convoy/guardians";
-import { DeckMechs, DECK_MECH_DEFAULTS, DECK_MECH_PARAMS, DECK_MECH_GROUPS } from "../../src/convoy/deckMechs";
-import { Summons, SUMMON_DEFAULTS, SUMMON_PARAMS, SUMMON_TOPIC } from "../../src/summon/summons";
+import { ConvoyGuns } from "../../src/convoy/guard";
+import { Guardians } from "../../src/convoy/guardians";
+import { DeckMechs } from "../../src/convoy/deckMechs";
+import { Summons } from "../../src/summon/summons";
 import { applyGear } from "../../src/summon/gear";
 import { SummonKeys } from "../../src/summon/summonKeys";
 import { SummonPrey } from "../../src/summon/aggro";
 import type { Resolved } from "../../src/items/loadout";
-import { SAFE_GROUPS } from "../../src/convoy/safeZone";
 import { PloughBody } from "../../src/convoy/ploughBody";
-import { PloughFx, PLOUGH_FX_DEFAULTS, PLOUGH_FX_PARAMS } from "../../src/convoy/ploughFx";
+import { PloughFx } from "../../src/convoy/ploughFx";
 import { PLOUGH_BASE_LENGTH, BLADE_AHEAD } from "../../src/convoy/plough";
 import { WAKE_PARAMS } from "../../src/convoy/wake";
-import { ExpeditionLoop, LOOP_DEFAULTS, LOOP_PARAMS, LOOP_TOPICS } from "../../src/expedition/loop";
+import { ExpeditionLoop } from "../../src/expedition/loop";
 import { GroundRecorder } from "../../src/sim/groundEvents";
 import { runBench } from "../../src/core/bench";
 import { SwarmCamps } from "../../src/expedition/swarmCamps";
 import { BanditCamps } from "../../src/expedition/humans";
-import { SimHost, SIM_DEFAULTS, SIM_PARAMS, workerWanted } from "../../src/sim/host";
-import { GroundGrid, GROUND_GRID_DEFAULTS, GROUND_GRID_PARAMS } from "../../src/world/groundGrid";
+import { SimHost, workerWanted } from "../../src/sim/host";
+import { GroundGrid } from "../../src/world/groundGrid";
 import { POI_PARAMS } from "../../src/world/pois";
 import { SITE_PARAMS } from "../../src/pois/kinds";
 import { CAMP_PARAMS } from "../../src/expedition/camps";
@@ -103,66 +94,39 @@ import { COLUMN_PARAMS } from "../../src/expedition/warColumns";
 import { FACTION_PARAMS } from "../../src/game/factions";
 import { loadBanditVat } from "../../src/combat/banditVat";
 import { Costs } from "../../src/core/costs";
-import { TARGET_DEFAULTS, TARGET_PARAMS, enemiesOf, type Lock } from "../../src/game/targeting";
+import { enemiesOf, type Lock } from "../../src/game/targeting";
 import { mechOwner } from "../../src/game/registerOwners";
-import { WEAPON_DEFAULTS, WEAPON_PARAMS, WEAPON_TOPIC } from "../../src/weapons/tuning";
-import { SAMPLE_TOPIC } from "../../src/audio/samples";
-import { SHOT_DEFAULTS, SHOT_PARAMS } from "../../src/game/shots";
 import { MouseButtons, SoftAim, CameraShake, fitArsenal } from "../../src/game/playerAim";
 import { ReloadHud } from "../../src/ui/reloadHud";
-import { HealthBars, BAR_DEFAULTS, BAR_PARAMS } from "../../src/ui/healthBars";
+import { HealthBars } from "../../src/ui/healthBars";
 import { BIG, DOWN } from "../../src/combat/robots";
 import { WALK_LEGS } from "../../src/combat/robotLegs";
 import { loadoutFor, pickFromParams, type Pick } from "../../src/items/weaponPick";
 import { Walkable } from "../../src/world/walkable";
-import { ConvoyWalkways, WALKWAY_DEFAULTS, WALKWAY_PARAMS, platformFrame, deckPlane } from "../../src/convoy/walkways";
-import { OnFoot, ON_FOOT_DEFAULTS, ON_FOOT_PARAMS, PILOT_TOPIC } from "../../src/pilot/onFoot";
+import { ConvoyWalkways } from "../../src/convoy/walkways";
+import { OnFoot } from "../../src/pilot/onFoot";
 import { bayScreen, loadBay, saveBay, saveOnLeave, type BayState } from "../../src/ui/bay";
 import { convoyShop } from "../../src/ui/convoyShop";
-import { VITALS_DEFAULTS, VITALS_PARAMS, vitalsHud } from "../../src/ui/vitalsHud";
-import { DOLL_DEFAULTS, DOLL_PARAMS, mechDollHud, partsFromHull } from "../../src/ui/mechDoll";
-import { strictValues } from "../../src/core/strictValues";
-import { GRID_DEFAULTS, GRID_PARAMS } from "../../src/items/grid";
-import { GRID_SIZE_DEFAULTS, GRID_SIZE_PARAMS } from "../../src/items/gridSize";
+import { vitalsHud } from "../../src/ui/vitalsHud";
+import { mechDollHud, partsFromHull } from "../../src/ui/mechDoll";
 import { inventoryScreen } from "../../src/ui/inventory";
 import { KitControl, addRepairSounds } from "../../src/game/repairUse";
 import { AbilityControl } from "../../src/abilities/abilityUse";
-import { ABILITY_TOPIC } from "../../src/abilities/abilities";
-import { resolve, LOADOUT_DEFAULTS, LOADOUT_PARAMS, SLOTS, type SlotId } from "../../src/items/loadout";
-import { LOOT_DEFAULTS, LOOT_PARAMS } from "../../src/items/generate";
+import { resolve, SLOTS, type SlotId } from "../../src/items/loadout";
 import { newBag, addTo, bagCells } from "../../src/items/cargo";
 import { cargoCapacity, cargoSizing } from "../../src/items/cargoSpace";
-import { rollLoot, makeItem } from "../../src/items/generate";
+import { makeItem } from "../../src/items/generate";
 import { RARITIES, type Rarity } from "../../src/items/rarity";
 import { itemName } from "../../src/expedition/drops";
 import { applyLoadout } from "../../src/game/loadoutApply";
+import { V, DEFAULTS, PARAMS, TOPICS } from "./values";
+import { convoyDemo } from "./demo";
+import { pickables } from "./pickables";
+import { placeStart } from "./start";
 
 const app = await createApp(document.getElementById("view")!);
 const { scene, camera, params } = app;
 const canvas = app.renderer.domElement;
-const V = strictValues({
-  // The summoner's units first (their counts come from the fitted summoner gear; src/summon/gear.ts).
-  ...SUMMON_DEFAULTS,
-  ...WALKER_DEFAULTS, ...UPPER_DEFAULTS, ...MINIGUN_FX_DEFAULTS, ...SFX_DEFAULTS, ...TOON_DEFAULTS, ...ISO_DEFAULTS,
-  ...TERRAIN_DEFAULTS, ...STREAM_DEFAULTS, ...LOOK_DEFAULTS, ...DUST_DEFAULTS, ...DENT_DEFAULTS, ...MECH_DEFAULTS,
-  ...ROUTE_DEFAULTS, ...PLATFORM_DEFAULTS, ...CRANE_DEFAULTS, ...CARRY_DEFAULTS, ...AIRLIFT_DEFAULTS, ...DECK_DEFAULTS,
-  ...TRAIN_DEFAULTS, ...TRACK_DEFAULTS, ...CONVOY_SOUND_DEFAULTS, ...PIPE_DEFAULTS, ...TRAIL_DEFAULTS, ...ESCORT_DEFAULTS, ...DEFENCE_DEFAULTS, ...GUARD_DEFAULTS, ...GUARDIAN_DEFAULTS, ...DECK_MECH_DEFAULTS,
-  ...LOOP_DEFAULTS, ...PLOUGH_FX_DEFAULTS, ...ON_FOOT_DEFAULTS, ...WALKWAY_DEFAULTS, ...LOOT_DEFAULTS, ...LOADOUT_DEFAULTS, ...TARGET_DEFAULTS, ...WEAPON_DEFAULTS, ...SHOT_DEFAULTS, ...BAR_DEFAULTS, ...VITALS_DEFAULTS, ...DOLL_DEFAULTS, ...GRID_DEFAULTS, ...GRID_SIZE_DEFAULTS, ...CRATER_DEFAULTS, ...DEATH_DEFAULTS, ...SIM_DEFAULTS, ...GROUND_GRID_DEFAULTS,
-  radius: 5, shadowBox: 60,
-  // The convoy lab runs the day (Keith 2026-10-28); the other labs hold a fixed noon unless ?time= is given.
-  dayCycle: 1, dayRun: 1, timeOfDay: 16,
-}, "the game's values");
-// No summoner gear until the loadout says so (the summoner lab's defaults would put drones and a swarm on every mech).
-Object.assign(V, { repCount: 0, droneCount: 0, swarmCount: 0, compCount: 0 });
-const DEFAULTS = { ...V };
-const PARAMS: Param[] = [
-  ...SUMMON_PARAMS,
-  ...ON_FOOT_PARAMS, ...VITALS_PARAMS, ...DOLL_PARAMS, ...GRID_PARAMS, ...GRID_SIZE_PARAMS, ...WALKWAY_PARAMS, ...LOOT_PARAMS, ...LOADOUT_PARAMS, ...WEAPON_PARAMS, ...SHOT_PARAMS, ...BAR_PARAMS, ...TARGET_PARAMS,
-  ...LOOP_PARAMS, ...ROUTE_PARAMS, ...PLOUGH_FX_PARAMS, ...TRAIN_PARAMS, ...PLATFORM_PARAMS, ...TRACK_PARAMS, ...CONVOY_SOUND_PARAMS, ...TRAIL_PARAMS, ...PIPE_PARAMS, ...ESCORT_PARAMS, ...DEFENCE_PARAMS, ...GUARD_PARAMS, ...GUARDIAN_PARAMS, ...DECK_MECH_PARAMS, ...CRANE_PARAMS, ...CARRY_PARAMS, ...AIRLIFT_PARAMS, ...DECK_PARAMS, ...MECH_PARAMS, ...WALKER_PARAMS, ...UPPER_PARAMS,
-  ...MINIGUN_FX_PARAMS, ...DUST_PARAMS, ...DENT_PARAMS, ...SFX_PARAMS, ...TOON_PARAMS, ...ISO_PARAMS, ...TERRAIN_PARAMS,
-  ...STREAM_PARAMS, ...LOOK_PARAMS, ...CRATER_PARAMS, ...DEATH_PARAMS, ...SIM_PARAMS, ...GROUND_GRID_PARAMS,
-];
-
 // World: dunes with the convoy's road in them.
 const toon = new ToonLook(V);
 const field = new DuneField(V);
@@ -350,7 +314,6 @@ loop.quests.setup({ look: toon, loadBody: () => RampartBody.load(toon), threat: 
 // Fortress mechs (src/expedition/fortMechs.ts): a Rampart each, loaded when a fortress streams in; items rolled
 // relative to the bay's loadout level, as the duel lab's rival.
 loop.setupFortMechs({ look: toon, loadBody: () => RampartBody.load(toon), threat: () => loop.threatSource, summons: { values: V, deaths }, playerLevel: () => loadoutLevel(bayState.loadout) });
-let hvtNow: Lair | null = null, hvtLair: Lair | null = null;
 // For poking at from the console: window.__quests (the board, lairs, the HVT, the cable).
 (window as unknown as { __quests: unknown }).__quests = loop.quests;
 (window as unknown as { __loop: unknown }).__loop = loop;
@@ -567,187 +530,8 @@ function restart() {
   player.reset(at.x, at.z, p.heading);
   for (const c of cranes) c.calm();
   airlift.reset();
-  if (params.has("aboard") || params.has("deploy") || params.has("park")) carry.putAboard(sim);
-  if (params.has("heli")) {
-    carry.putAboard(sim, cranes[0], airlift.padLocal());
-    if (!params.has("bank") && loop.exp.bank.scrap < 500) loop.exp.bank.scrap = 500;
-  }
-  if (params.has("deploy")) carry.deploy(sim, 1);
-  if (params.has("park")) {
-    // Into the left parking bay and settle there.
-    const b = deckLayout(p, V).spots[0], w = p.toWorld(b.x, 0, b.z);
-    sim.reset(w.x, w.z, p.heading);
-    carry.togglePark(sim);
-  }
-  if (params.has("drop") && !itemDrops.length) carry.dropBeside(sim, 1);
-  if (params.has("hang")) {
-    // Hanging from the crane out over the sand beside the bay, as if just picked up.
-    const w = p.toWorld(16, 0, V.craneMount + 6);
-    player.reset(w.x, w.z, p.heading);
-    carry.grab(sim);
-  }
-  // Expedition starts: out in the field (?out, ?far), short of fuel, with scrap at risk.
-  if (params.has("out") || params.has("far") || params.has("lowfuel") || params.has("depth") || params.has("quest") || itemDrops.length) {
-    const side = params.has("depth") ? Number(params.get("depth")) || 1000 : params.has("far") ? 850 : 280, ahead = params.has("far") ? 120 : 60;
-    const w = p.toWorld(side, 0, ahead);
-    player.reset(w.x, w.z, p.heading + Math.PI / 2);
-    carry.armed = true;
-  }
-  // ?pad[=metres]: out on the sand that close to the nearest extraction pad (pickups bought), loot at risk.
-  if (params.has("pad")) {
-    const pd = loop.pads.nearest(p.x, p.z, 6000);
-    if (pd) {
-      const near = Number(params.get("pad")) || 60, d = Math.hypot(pd.x - p.x, pd.z - p.z) || 1;
-      const px = pd.x + ((p.x - pd.x) / d) * near, pz = pd.z + ((p.z - pd.z) / d) * near;
-      player.reset(px, pz, Math.atan2(pd.x - px, pd.z - pz));
-      carry.armed = true;
-      if (!loop.unlocks.has("pickup")) { loop.unlocks.levels.pickup = 1; loop.unlocks.rev++; }
-    }
-  }
-  // ?nearcamp: out on the sand just outside the wake range of the nearest swarm camp, facing it.
-  if (params.has("nearcamp")) {
-    const c = loop.camps.campsNear(p.x, p.z, 2500).filter((q) => route.corridor(q.x, q.z) <= 0)
-      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-    if (c) {
-      const d = Math.hypot(c.x - p.x, c.z - p.z) || 1, back = Number(params.get("nearcamp")) || V.campWake + 15;
-      const x = c.x - ((c.x - p.x) / d) * back, z = c.z - ((c.z - p.z) / d) * back;
-      player.reset(x, z, Math.atan2(c.x - x, c.z - z));
-      carry.armed = true;
-    }
-  }
-  // ?crusher[=metres]: out on the sand that close (45 m) to the nearest salvage site with a crusher grazing on it.
-  if (params.has("crusher")) {
-    const c = loop.crushers.nearestSite(p.x, p.z, 2500);
-    if (c) {
-      const d = Math.hypot(c.x - p.x, c.z - p.z) || 1, back = Number(params.get("crusher")) || 45 + c.reach;
-      const x = c.x - ((c.x - p.x) / d) * back, z = c.z - ((c.z - p.z) / d) * back;
-      player.reset(x, z, Math.atan2(c.x - x, c.z - z));
-      carry.armed = true;
-    }
-  }
-  // ?banditcamp: out on the sand just outside the wake range of the nearest bandit camp, facing it.
-  // ?clash: the same, further back, with a robot pack walking into the camp (neither side in view yet).
-  if (params.has("banditcamp") || params.has("clash")) {
-    const c = loop.bandits.campsNear(p.x, p.z, 3000).filter((q) => route.corridor(q.x, q.z) <= 0)
-      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-    if (c) {
-      const clash = params.has("clash");
-      const d = Math.hypot(c.x - p.x, c.z - p.z) || 1, back = clash ? 330 : Number(params.get("banditcamp")) || V.banditWake + 15;
-      const x = c.x - ((c.x - p.x) / d) * back, z = c.z - ((c.z - p.z) / d) * back;
-      player.reset(x, z, Math.atan2(c.x - x, c.z - z));
-      carry.armed = true;
-      if (clash) {
-        // The pack starts beside the camp's far side, so the two meet well out of view.
-        const px = c.x + ((c.x - x) / back) * 70, pz = c.z + ((c.z - z) / back) * 70;
-        loop.threats.spawnPack(px, pz, 14, { x: c.x, z: c.z });
-      }
-    }
-  }
-  // ?fortress[=metres] / ?hub[=metres]: out on the sand that far (150 m by default) from the nearest bandit fortress or
-  // manufacturing hub, facing it.
-  for (const kind of ["fortress", "hub"] as const) {
-    if (!params.has(kind)) continue;
-    const R = 9000;
-    const f = loop.sites.poisIn(p.x - R, p.z - R, p.x + R, p.z + R).filter((q) => q.kind === kind)
-      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-    if (!f) { console.warn(`no ${kind} within ${R} m`); continue; }
-    const d = Math.hypot(f.x - p.x, f.z - p.z) || 1, back = Number(params.get(kind)) || 150;
-    const x = f.x - ((f.x - p.x) / d) * back, z = f.z - ((f.z - p.z) / d) * back;
-    player.reset(x, z, Math.atan2(f.x - x, f.z - z));
-    carry.armed = true;
-  }
-  // ?warband[=N]: a war band column (N vehicles, 6 by default: with a party bus and a turret truck at the back)
-  // hunting the mech from a few hundred metres off.
-  if (params.has("warband")) {
-    const m = sim.pos, ang = p.heading;
-    const x = m.x + Math.sin(ang) * 260, z = m.z + Math.cos(ang) * 260;
-    loop.columns.place(x, z, Math.max(1, Number(params.get("warband")) || 6), m.x, m.z, 0.7);
-    carry.armed = true;
-  }
-  // ?lance[=N]: a bandit mech lance (N mechs, 2 by default) hunting the mech from 200 m ahead (Keith 2026-11-14).
-  if (params.has("lance")) {
-    const m = sim.pos, ang = p.heading;
-    const x = m.x + Math.sin(ang) * 200, z = m.z + Math.cos(ang) * 200;
-    loop.lances.place(x, z, Math.max(1, Number(params.get("lance")) || 2), m, 0.3);
-    carry.armed = true;
-  }
-  // ?hulk[=N]: N bandit mechs (1) put down 25 m ahead and destroyed at once: their hulks to salvage (Keith 2026-11-16).
-  if (params.has("hulk")) {
-    const m = sim.pos, ang = p.heading;
-    loop.lances.place(m.x + Math.sin(ang) * 25, m.z + Math.cos(ang) * 25, Math.max(1, Number(params.get("hulk")) || 1), m, 0.3);
-    loop.fieldMechs.killOnPut = true;
-    carry.armed = true;
-  }
-  // ?siege[=N]: out on the sand beside the workshop car, a robot pack of N (40) coming at the mech from 200 m off that
-  // side, for the convoy's defence (Keith 2026-11-01); add ?warband for vehicles too.
-  if (params.has("siege")) {
-    const car = convoy.platforms[Math.min(1, convoy.platforms.length - 1)], w = car.toWorld(30, 0, 0);
-    player.reset(w.x, w.z, car.heading + Math.PI / 2);
-    carry.armed = false;
-    const at = car.toWorld(200, 0, 30);
-    loop.swarms.addGroup("siege", Math.max(1, Number(params.get("siege")) || 40), at.x, at.z, { mid: V.robotMidShare + 0.1, big: V.robotBigShare + 0.03, bigMin: 1 });
-  }
-  // ?hvt[=metres|now]: out on the sand that close (60 m) to the nearest high value target's lair, one kill short of
-  // drawing it out (now: it's already coming).
-  if (params.has("hvt")) {
-    const q = loop.quests, arg = params.get("hvt") ?? "";
-    const lairs = [
-      ...loop.camps.campsNear(p.x, p.z, 4000).map((c) => q.lairs.at({ id: c.id, x: c.x, z: c.z, faction: "robot" })),
-      ...loop.bandits.campsNear(p.x, p.z, 4000).map((c) => q.lairs.at({ id: c.id, x: c.x, z: c.z, faction: "bandit" })),
-    ].filter((l) => !!l && route.corridor(l.x, l.z) <= 0).sort((a, b) => Math.hypot(a!.x - p.x, a!.z - p.z) - Math.hypot(b!.x - p.x, b!.z - p.z));
-    const l = lairs[0];
-    if (l) {
-      const back = Number(arg) || 60, d = Math.hypot(l.x - p.x, l.z - p.z) || 1;
-      const x = l.x - ((l.x - p.x) / d) * back, z = l.z - ((l.z - p.z) / d) * back;
-      player.reset(x, z, Math.atan2(l.x - x, l.z - z));
-      carry.armed = true;
-      l.kills = Math.max(0, l.need - 1);
-      hvtNow = arg === "now" ? l : null;
-      hvtLair = l;
-    }
-  }
-  syncCarry();
-  loop.exp.launch();
-  if (hvtNow) { loop.quests.killed(hvtNow.cull, hvtNow.x, hvtNow.z); hvtNow = null; }
-  // ?hvt with ?quest=bounty: the bounty is on that lair.
-  // ?quest=salvage|cull|bounty|tow|pods: that contract taken at the start (out on the sand).
-  const questKind = params.get("quest");
-  if (questKind && (QUEST_FLAGS as string[]).includes(questKind)) loop.quests.force(questKind as (typeof QUEST_FLAGS)[number], true, hvtLair);
-  hvtLair = null;
-  if (["out", "far", "lowfuel", "nearcamp", "crusher", "depth", "banditcamp", "clash", "warband", "lance", "hulk", "pad", "fortress", "hub", "siege"].some((f) => params.has(f))) loop.exp.add({ kind: "scrap", amount: 34, label: "Debris field" });
-  if (params.has("pad")) loop.exp.add({ kind: "scrap", amount: Number(params.get("loot")) || 400, label: "Supply pod" });
-  if (params.has("loot")) loop.exp.add({ kind: "scrap", amount: Number(params.get("loot")) || 50, label: "Supply pod" });
-  // The run's threat level (runThreat.ts) set that high (m of depth) from the start, e.g. ?out&runthreat=1500.
-  if (params.has("runthreat")) loop.runThreat.set(Number(params.get("runthreat")) || 1500);
-  // ?items=N: N random items at risk (for the banking count-in and the loss).
-  for (let k = 0; k < (Number(params.get("items")) || 0); k++) { const it = rollLoot(9001 + k * 7919, V, undefined, 1 + (k % 4) * 3); loop.exp.add({ kind: "item", item: it, label: itemName(it) }); }
-  // ?lowfuel turns fuel on (it is off by default, Keith 2026-11-01) and leaves little in the pack.
-  if (params.has("lowfuel")) { V.fuelOn = 1; loop.fuel.left = Number(params.get("lowfuel")) || 150; }
-  if (carry.state !== "walking") loop.exp.state = "aboard";
-  foot.reset();
-  // ?onfoot: on foot beside the mech: parked in the left bay (unless a flag put the mech out on the sand).
-  if (params.has("onfoot")) {
-    const inField = ["out", "far", "lowfuel", "nearcamp", "crusher", "field", "depth", "banditcamp", "clash", "warband", "lance", "hulk", "pad", "fortress", "hub", "quest", "hvt", "siege"].some((f) => params.has(f));
-    if (inField) { armedWhenOut = true; carry.armed = false; }
-    else {
-      if (!carry.onDeck) carry.putAboard(sim);
-      loop.exp.state = "aboard";
-      const b = deckLayout(p, V).spots[0], w = p.toWorld(b.x, 0, b.z);
-      sim.reset(w.x, w.z, p.heading);
-      carry.togglePark(sim);
-    }
-    ways.update();
-    foot.startOut();
-    // ?pilotat=N,x,z: on car N at local (x, z); ?pilotat=bN,t: on footbridge N, share t of the way across.
-    const at = (params.get("pilotat") ?? "").split(",").map((s) => s.trim());
-    if (at[0]?.startsWith("b")) {
-      const s = ways.spans[Number(at[0].slice(1)) || 0], t = Number(at[1] ?? 0.5);
-      if (s) foot.sim.place(s.a.x + (s.b.x - s.a.x) * t, s.a.y + (s.b.y - s.a.y) * t + 0.1, s.a.z + (s.b.z - s.a.z) * t, Math.atan2(s.b.x - s.a.x, s.b.z - s.a.z));
-    } else if (at.length === 3) {
-      const q = convoy.platforms[Number(at[0])] ?? p, w = platformFrame(q).toWorld(Number(at[1]), Number(at[2]), { x: 0, z: 0 });
-      foot.sim.place(w.x, deckPlane(q, w.x, w.z) + 3.2, w.z, q.heading + Math.PI);
-    }
-  }
+  // Where the flags put the mech and the pilot (start.ts).
+  if (placeStart({ V, params, loop, route, convoy, carry, cranes, airlift, player, foot, ways, drops: itemDrops.length > 0 }, syncCarry)) armedWhenOut = true;
   if (params.has("bay")) bay.open();
   // ?inv[=slot]: the inventory open (on that slot).
   if (params.has("inv")) { inventory.open(); const sl = params.get("inv") as SlotId; if ((SLOTS as readonly string[]).includes(sl)) inventory.select(sl); }
@@ -770,31 +554,7 @@ const panel = tweakPanel({
     { label: "Bay (B)", onClick: () => (bay.isOpen ? bay.close() : bay.open()), active: () => bay.isOpen },
     { label: "Restart", onClick: () => restart() },
   ],
-  topics: [
-    PILOT_TOPIC, SUMMON_TOPIC,
-    { id: "health", label: "Health and repair", groups: ["Mech health", "Repair kits", "Health HUD", "Mech doll"] },
-    POISE_TOPIC,
-    ABILITY_TOPIC,
-    { id: "loadout", label: "Loadout", groups: ["Loot rolls", "Loot slot mix", "Bare mech", "Leg load", "Grid", "Item sizes", "Hull weapon sizes", "Salvage blocks"] },
-    { id: "convoy", label: "Convoy", groups: ["Convoy route", "Train", "Footbridges", "Platforms"] },
-    { id: "tracks", label: "Tracks and trail", groups: ["Tracks", CONVOY_SOUND_GROUP, "Convoy trail", "Ground dents"] },
-    { id: "pipes", label: "Pipes", groups: ["Pipes"] },
-    { id: "escorts", label: "Escorts", groups: ["Escorts", "Escort driving", ...DECK_MECH_GROUPS, "Convoy trail"] },
-    { id: "defence", label: "Convoy defence", groups: ["Defences", ...GUARD_GROUPS, ...GUARDIAN_GROUPS, ...SAFE_GROUPS] },
-    { id: "cranes", label: "Cranes", groups: ["Crane", "Crane motion", "Crane swing", "Pick-up and launch", "Drop-off"] },
-    { id: "airlift", label: "Helipad airlift", groups: [AIRLIFT_GROUP] },
-    { id: "deck", label: "Deck", groups: ["Deck", "Walk off"] },
-    { id: "plough", label: "Plough and wake", groups: ["Plough", "Wake", "Plough sand", "Road"] },
-    { id: "road", label: "Road", groups: ["Road", "Dunes", "Shape", "Sand surface", "Ground dents", "Ground dents: surfaces", "Craters", "Streaming"] },
-    { id: "mech", label: "Your mech", groups: ["Targeting", "Rounds", "Dash", "Trample", "Body collisions", "Sprint kit", "Mech health", "Torso & guns", "Held weapons", "Sensor head", "Minigun", "Move"] },
-    { ...WEAPON_TOPIC, groups: [...WEAPON_TOPIC.groups, "Protocols"] }, SAMPLE_TOPIC,
-    { id: "legs", label: "Legs", groups: ["Move", "Leg load", "Hover", "Sprint", "Gait", "Idle", "Air", "Landing", "Legs", "Feet", "Feet sink", "Terrain"] },
-    { id: "hits", label: "Hits and dust", groups: ["Minigun hits", "Minigun FX", "Effects", "Dust", "Dust: look", "Dust: sources", "Dust: surfaces", "Convoy trail", "Ground dents", "Craters", "Blast launch", "Death physics", "Mech wrecks", "Sound"] },
-    { id: "light", label: "Light", groups: [...LIGHT_GROUPS, "Cel look"] },
-    { id: "camera", label: "Camera", groups: ["Camera"] },
-    { id: "perf", label: "Performance", groups: ["Performance"] },
-    ...LOOP_TOPICS,
-  ],
+  topics: TOPICS,
   onFocus: () => { if (!picking) selector?.clear(); },
   onChange: (k) => {
     // A slider the unlocks scale: what was set is the new base (the shown value stays base × the unlock's step).
@@ -812,43 +572,7 @@ const panel = tweakPanel({
 applyUnlocks();
 const regions = body.regions();
 selector = new Selector(app, {
-  items: [
-    { topic: "pilot", label: "Pilot", objects: () => foot.body.meshes() },
-    { topic: "pilot", label: "Bay terminal", objects: () => bodies.flatMap((b) => b.terminalMeshes()) },
-    { topic: "light", label: "Night lamps", objects: () => look.lights.selectables() },
-    { topic: "pois", label: "POIs", objects: () => loop.sites.meshes() },
-    { topic: "extraction", label: "Extraction pads", objects: () => loop.padDraw.objects() },
-    { topic: "airlift", label: "Helipad and quadcopter", objects: () => airliftDraw.objects() },
-    { topic: "quests", label: "Contracts: beacons, hulk, pods", objects: () => (loop.quests.draw ? loop.quests.draw.group.children : []) },
-    { topic: "quests", label: "High value target", objects: () => loop.quests.hvt.objects() },
-    { topic: "loot", label: "Loot drops", objects: () => [loop.loot.draw.group, loop.loot.clumps.group] },
-    { topic: "loot", label: "Mech hulk (salvage)", objects: () => [loop.hulksGroup] },
-    { topic: "pois", label: "Salvage spots", objects: () => loop.sites.fx.objects() },
-    { topic: "swarms", label: "Robots", objects: () => loop.swarms.draw.group.children },
-    { topic: "raiders", label: "Bandits", objects: () => loop.banditCamps.draw.group.children },
-    { topic: "raiders", label: "War band", objects: () => loop.bands.group.children },
-    { topic: "fortress", label: "Fortress gates", objects: () => loop.forts.gatesDraw.meshes() },
-    { topic: "fortress", label: "Fortress spawner shacks", objects: () => loop.forts.spawnersDraw.meshes() },
-    { topic: "fortress", label: "Fortress bandit mechs", objects: () => loop.forts.mechs.objects() },
-    { topic: "raiders", label: "Bandit mechs", objects: () => loop.fieldMechs.objects() },
-    { topic: "fortress", label: "Fortress lookout towers", objects: () => loop.forts.towersDraw.meshes() },
-    { topic: "fortress", label: "Hub fabricators", objects: () => loop.hubs.draw.meshes() },
-    { topic: "fortress", label: "Fortress garrison", objects: () => loop.forts.draw.group.children },
-    { topic: "defence", label: "Turrets", objects: () => defenceBody.objects() },
-    { topic: "defence", label: "Guardian mechs", objects: () => guardians.objects() },
-    { topic: "cranes", label: "Cranes", objects: () => craneBodies.flatMap((c) => c.meshes()) },
-    { topic: "deck", label: "Deck: parking bays and launch pads", objects: () => bodies.flatMap((b) => b.deckMeshes()) },
-    { topic: "tracks", label: "Crawler tracks", objects: () => bodies.flatMap((b) => b.trackMeshes()) },
-    { topic: "pipes", label: "Pipes", objects: () => bodies.flatMap((b) => b.pipeMeshes()) },
-    { topic: "convoy", label: "Footbridges", objects: () => [...bridges.objects(), ...bodies.flatMap((b) => b.landingMeshes())] },
-    { topic: "escorts", label: "Escorts and vehicles aboard", objects: () => [...escortBodies.objects(), ...bodies.flatMap((b) => b.vehicleMeshes()), ...deckMechs.objects()] },
-    { topic: "convoy", label: "Convoy platforms", objects: () => bodies.flatMap((b) => b.meshes()) },
-    { topic: "plough", label: "Plough", objects: () => ploughBody.meshes() },
-    { topic: "legs", label: "Legs", objects: () => regions.legs },
-    { topic: "weapons", label: "Weapons", objects: () => arsenal.meshes() },
-    { topic: "mech", label: "Your mech", objects: () => [...regions.hull, ...regions.gunLeft, ...regions.gunRight] },
-    { topic: "mech", label: "Sensor head", objects: () => regions.sensor },
-  ],
+  items: pickables({ foot, bodies, look, loop, airliftDraw, defenceBody, guardians, craneBodies, bridges, escortBodies, deckMechs, ploughBody, regions, arsenal }),
   ground: { topic: "road", label: "Road and dunes", field },
   sky: { topic: "light", label: "Light and sky" },
   onPick: (topic) => { picking = true; panel.focus(topic); picking = false; },
@@ -888,58 +612,7 @@ if (params.has("zoom")) iso.setDistance(Number(params.get("zoom")));
 const stick = new THREE.Vector3(), shoulder = new THREE.Vector3();
 let clock = 0;
 
-// Demo: walk in beside the bay, picked up, walk to a parking bay and park, stand, walk to a launch pad (sides
-// alternate), launched, walk off out of range, come back.
-const walkOffDemo = params.has("walkoff") ? (params.get("walkoff") || "walk") : null;
-const demo = { stage: "park" as "park" | "launch", wait: 0, awayFor: 0, leaving: false, side: 1 as 1 | -1 };
-function demoCmd(dt: number): MoveCommand {
-  const p = carry.platform, still = { x: 0, z: 0, sprint: false };
-  const spots = deckLayout(p, V).spots;
-  if (carry.state === "aboard" || carry.state === "parked" || carry.state === "launching") {
-    if (carry.state === "parked") {
-      demo.wait += dt;
-      if (demo.wait > 5 && carry.phase === "settle") { carry.togglePark(sim); demo.stage = "launch"; }
-      return still;
-    }
-    if (carry.state === "launching") return still;
-    if (demo.stage === "park") {
-      const b = spots.find((s) => s.kind === "park" && Math.sign(s.x) === demo.side)!;
-      const c = walkToSpot(sim, p, b.x, b.z, 0.5);
-      if (c.x === 0 && c.z === 0) { demo.wait += dt; if (demo.wait > 0.8 && carry.togglePark(sim)) demo.wait = 0; }
-      return c;
-    }
-    // ?walkoff: straight off the side at a walk (?walkoff=dash: dashing off) instead of the crane's launch pad.
-    if (walkOffDemo) {
-      const c = { x: p.left.x * demo.side, z: p.left.z * demo.side, sprint: false };
-      if (walkOffDemo === "dash" && Math.abs(p.toLocal(sim.pos.x, sim.pos.z).x) > 3) player.tryDash(c.x, c.z);
-      return c;
-    }
-    const pad = spots.find((s) => s.kind === "launch" && s.side === demo.side)!;
-    return walkToSpot(sim, p, pad.x, pad.z, 0.5);
-  }
-  if (carry.state === "landing") { demo.leaving = true; demo.stage = "park"; demo.wait = 0; }
-  if (carry.state === "walking" && demo.leaving) {
-    // Out on an expedition: to the nearest POI ahead, strip a couple of spots, then home.
-    const f = loop.demoField();
-    if (f) return f;
-    if (carry.armed && loop.exp.state === "out") { demo.leaving = false; demo.side = -demo.side as 1 | -1; }
-    // Nothing to strip: off to the side and ahead a little, until out of range for a few seconds.
-    if (carry.armed) demo.awayFor += dt;
-    if (demo.awayFor > 5) { demo.awayFor = 0; demo.leaving = false; demo.side = -demo.side as 1 | -1; }
-    const l = p.toLocal(sim.pos.x, sim.pos.z), s = Math.sign(l.x) || 1;
-    return { x: p.left.x * s + p.fwd.x * 0.8, z: p.left.z * s + p.fwd.z * 0.8, sprint: true };
-  }
-  if (carry.state === "lifting") return still;
-  // Far out: for the return point first.
-  const home = loop.demoHome();
-  if (home) return home;
-  // Walk to a spot beside the crane, keeping up with the convoy.
-  const l = p.toLocal(sim.pos.x, sim.pos.z), s = Math.sign(l.x) || 1;
-  const at = p.toWorld(s * 15, 0, carry.crane.mount + 4 * p.craneEnd);
-  const dx = at.x - sim.pos.x, dz = at.z - sim.pos.z, d = Math.hypot(dx, dz);
-  if (d < 2) return { x: p.fwd.x * (p.speed / V.walkSpeed), z: p.fwd.z * (p.speed / V.walkSpeed), sprint: false };
-  return { x: dx / d, z: dz / d, sprint: d > 12 };
-}
+const demoCmd = convoyDemo({ V, params, carry, player, loop });
 
 const costs = new Costs();
 bf.costs = costs;
