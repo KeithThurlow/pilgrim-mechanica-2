@@ -32,6 +32,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .panel-body { overflow: auto; padding: 0 10px 10px; display: none; }
 .panel.open .panel-body { display: block; }
 @media (min-width: 900px) { .panel-body { display: block; } .panel-head button { display: none; } }
+/* A lab with a clear screen (tweakPanel's `tuck`): the panel is its button only, and the controls line goes with it.
+   Phones have their own pad menu for both. */
+html.tucked:not(.touch) :is(.panel-body, .panel-head strong, .help) { display: none; }
+html.tucked:not(.touch) .panel { width: auto; opacity: 0.55; }
+html.tucked:not(.touch) .panel:hover { opacity: 1; }
+html:not(.touch) .panel.tucks .panel-head button { display: block; }
+html.tucked:not(.touch) .panel-head { padding: 4px; }
 
 .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 button {

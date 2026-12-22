@@ -1010,7 +1010,7 @@ export class ExpeditionLoop {
       this.sites.addExtra(aftermathSite(ev, v, n));
       for (let k = 0, d = clashDrops(ev, v); k < d; k++) this.loot.drops.roll(`clash:${ev.id}:${n}:${k}`, 1, ev.x + (k - d / 2) * 2.5, ev.z, this.dropCtx(ev.x, ev.z));
       const dist = Math.round(Math.hypot(ev.x - m.x, ev.z - m.z));
-      if (dist < 1500) this.hud.note(`A fight out there is over · ${ev.lostRobots + ev.lostRaiders} lost · wreckage ${dist} m`, "#ffe9a8", 4);
+      if (dist < v.clashNote) this.hud.note(`A fight out there is over · ${ev.lostRobots + ev.lostRaiders} lost · wreckage ${dist} m`, "#ffe9a8", 4);
     }
     this.skirmish.events.length = 0;
   }
