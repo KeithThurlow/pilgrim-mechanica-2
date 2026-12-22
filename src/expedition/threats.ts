@@ -14,6 +14,7 @@
 // Host state (seeded random only; events are plain data); the plumes, marks and sounds the glue makes are cosmetic.
 import type { Param } from "../core/tweaks";
 import { DEPTH_GROUP, robotMult, scaled } from "./depth";
+import { POINTS, WALKED_IN, type Gate } from "./pacing";
 
 export const THREAT_DEFAULTS = {
   roamPacks: 2,
@@ -142,6 +143,8 @@ export interface MechNow {
   out: boolean;
   /** Firing, stripping, sprinting or dashing. */
   loud: boolean;
+  /** Asks the pacing whether a group may close now, and how far past its range it waits if not (left out: always). */
+  gate?: Gate; standoff?: number;
   /** Danger where the mech is (src/expedition/depth.ts); 0 or missing: as before depth. */
   danger?: number;
 }
@@ -152,6 +155,9 @@ export type ThreatEvent =
   /** A raid or the first fight that is bandit mechs instead (lances.ts, lanceRaidShare / lanceFirstShare): the glue sends a lance. */
   | { type: "mechRaid"; first: boolean }
   | { type: "blast"; x: number; z: number };
+
+/** What a pack is worth to the pacing: its head count, with its cutters and excavators at their weight (roughly). */
+export const packPoints = (p: { n: number; bigMin?: number }) => p.n * POINTS.small + (p.bigMin ?? 0) * POINTS.big;
 
 export class ThreatField {
   readonly packs: Pack[] = [];
@@ -317,11 +323,14 @@ export class ThreatField {
         // Deep out, the wait for the next raid is cut once, and the clock runs faster the deeper it is.
         if (!this.deepRaided && dg >= v.raidDeepAt) { this.deepRaided = true; this.raidT = Math.min(this.raidT, v.raidDeepFirst); }
         this.raidT -= dt * scaled(v.raidFreqFar, dg);
-        if (this.raidT <= 0) {
+        // Due, but the pacing has no room for it yet: it sets out when there is.
+        const raidN = v.raidSize * scaled(v.raidSizeFar, dg) * robotMult(v);
+        if (this.raidT <= 0 && m.gate && !m.gate(`raid:${this.seq}`, raidN)) this.raidT = 0;
+        else if (this.raidT <= 0) {
           this.raidT = v.raidEvery * (1 + (this.rand() * 2 - 1) * v.raidJitter);
           const at = this.rand() < (shares.lanceRaidShare ?? 0) ? (out.push({ type: "mechRaid", first: false }), null) : this.ring(m.x, m.z, v.raidFrom, v.raidFrom * 1.15, this.from?.(m.x, m.z));
           if (at) {
-            const p = this.add("raid", at.x, at.z, Math.round(v.raidSize * scaled(v.raidSizeFar, dg) * robotMult(v)), "hunt", at.a + Math.PI, v.raidSpeed);
+            const p = this.add("raid", at.x, at.z, Math.round(raidN), "hunt", at.a + Math.PI, v.raidSpeed);
             p.tx = m.x; p.tz = m.z; p.mid = v.raidMidFar * dg; p.big = v.raidBigFar * dg; p.bigMin = Math.floor(v.raidBigMin * dg);
             out.push({ type: "raid", pack: p, bearing: at.a });
           }
@@ -364,6 +373,12 @@ export class ThreatField {
         p.turn -= dt;
         if (p.turn <= 0) { p.turn = 6 + 12 * this.rand(); p.heading += (this.rand() - 0.5) * 2.2; }
       }
+      // Not let in yet (src/expedition/pacing.ts): it keeps its distance, following. A raid was let in when it set out;
+      // a pack pulled in by the player's own noise or beacon, or after someone else, comes as it likes.
+      const near = Math.hypot(m.x - p.x, m.z - p.z);
+      const held = !!m.gate && p.state === "hunt" && !p.goal && !p.pulled && p.kind !== "raid" && near < v.roamEngage + (m.standoff ?? 0)
+        && near > v.roamEngage * WALKED_IN && !m.gate(p.id, packPoints(p));
+      if (held) { p.speed = 0; continue; }
       const nx = p.x + Math.sin(p.heading) * p.speed * dt, nz = p.z + Math.cos(p.heading) * p.speed * dt;
       if (p.state !== "hunt" && this.avoid(nx, nz)) { p.heading += Math.PI * (0.6 + 0.4 * this.rand()); continue; }
       p.x = nx; p.z = nz;
