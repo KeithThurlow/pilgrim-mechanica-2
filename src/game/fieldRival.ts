@@ -19,8 +19,9 @@ import type { ToonLook } from "../look/toon";
 import { RivalAi, RIVAL_AI_DEFAULTS, RIVAL_LEVELS, type RivalAiValues, type RivalLevel } from "../combat/rivalAi";
 import { kitOf, rollRivalLoadout, type KitWeapon } from "../combat/rivalKit";
 import { ThreatIds, duelView, threatsFrom } from "../combat/duelThreats";
-import { resolve, type LOADOUT_DEFAULTS } from "../items/loadout";
-import type { LootValues } from "../items/generate";
+import { strictValues } from "../core/strictValues";
+import { resolve, LOADOUT_DEFAULTS } from "../items/loadout";
+import { LOOT_DEFAULTS, type LootValues } from "../items/generate";
 import { Summons, type SummonValues } from "../summon/summons";
 import { SummonKeys } from "../summon/summonKeys";
 import { applyGear } from "../summon/gear";
@@ -90,7 +91,9 @@ export class FieldRival {
   fitted(): (Item | null)[] { return this.lo ? Object.values(this.lo) : []; }
 
   constructor(protected bf: Battlefield, private scene: THREE.Scene, v: FieldRivalValues, protected player: MechUnit) {
-    this.rv = { ...v, ...RIVAL_AI_DEFAULTS, ...(RIVAL_LEVELS.veteran as Partial<RivalAiValues>) } as FieldRivalValues & RivalAiValues;
+    // The loot and loadout values under the lab's own: one that has no loot sliders (the fortress lab) left them out, and its
+    // rivals rolled items whose every stat was NaN.
+    this.rv = strictValues({ ...LOOT_DEFAULTS, ...LOADOUT_DEFAULTS, ...v, ...RIVAL_AI_DEFAULTS, ...(RIVAL_LEVELS.veteran as Partial<RivalAiValues>) } as FieldRivalValues & RivalAiValues, "a rival's values");
     this.ai = new RivalAi(this.rv, 1);
   }
 
