@@ -72,7 +72,7 @@ export class ExpeditionHud {
   private noteEl = document.createElement("div");
   private fadeEl = document.createElement("div");
   private fadeText = document.createElement("div");
-  private noteT = 0;
+  private notes: { el: HTMLElement; text: string; t: number }[] = [];
   private lastEnd: unknown = null;
   private time = 0;
 
@@ -96,7 +96,7 @@ export class ExpeditionHud {
       position: "fixed", top: "12px", left: "50%", transform: "translateX(-50%)", textAlign: "center", pointerEvents: "none",
       font: "600 15px/1.3 system-ui, 'Segoe UI', sans-serif", color: "#f3e6cc", textShadow: "0 1px 3px #000c", zIndex: "5",
     } as CSSStyleDeclaration);
-    Object.assign(this.noteEl.style, { font: "700 24px/1.2 system-ui, 'Segoe UI', sans-serif", opacity: "0", marginTop: "4px" });
+    Object.assign(this.noteEl.style, { font: "700 22px/1.25 system-ui, 'Segoe UI', sans-serif", marginTop: "4px" });
     // The threat gauge heads the top centre stack, the salvage prompt and notes under it (phones: lab.css).
     Object.assign(this.gauge.style, {
       background: "rgba(10, 14, 14, 0.74)", padding: "7px 12px 8px", borderRadius: "7px", width: "300px", maxWidth: "calc(100vw - 24px)",
@@ -148,11 +148,20 @@ export class ExpeditionHud {
       + `<div class="exp-threat-s" style="font-size:11px;color:${COL.dim}">${sub}</div>`;
   }
 
-  /** A big note top centre for a few seconds (a raid coming). */
+  /**
+   * A big note top centre for a few seconds (a raid coming). Newest on top, at most three: a repair kit picked up no
+   * longer wipes the raid warning under it. The same text again only refreshes it.
+   */
   note(text: string, color: string, secs = 4) {
-    this.noteEl.textContent = text;
-    this.noteEl.style.color = color;
-    this.noteT = secs;
+    const old = this.notes.findIndex((n) => n.text === text);
+    if (old >= 0) this.notes.splice(old, 1)[0].el.remove();
+    const el = document.createElement("div");
+    el.textContent = text;
+    el.style.color = color;
+    this.noteEl.prepend(el);
+    this.notes.unshift({ el, text, t: secs });
+    while (this.notes.length > 3) this.notes.pop()!.el.remove();
+    this.notes.forEach((n, i) => { n.el.style.fontSize = i ? "16px" : ""; });
   }
 
   update(dt: number, f: HudFrame) {
@@ -179,7 +188,8 @@ export class ExpeditionHud {
     const w = Math.round(Math.max(0, Math.min(1, f.fuelShare)) * 100);
     if (fuelOn) lines.push(`<div style="height:5px;background:#ffffff1c;border-radius:3px;margin:3px 0 6px"><div style="height:100%;width:${w}%;background:${e.state === "out" ? warnCol : COL.ok};border-radius:3px"></div></div>`);
     if (f.depth) lines.push(`<div style="font-size:11px;color:${COL.dim}">${f.depth.ring.toUpperCase()} · ${Math.round(f.depth.m)} m from the road${Math.abs(f.depth.live - f.depth.m) > 20 ? ` · ${Math.round(f.depth.live)} m live` : ""}</div>`);
-    if (f.pad) {
+    // Pickups not bought yet: the pad only matters as a thing to walk up to and wonder about.
+    if (f.pad && !(f.pad.state === "idle" && f.pad.quote.reason === "locked" && f.pad.dist > 150)) {
       const p = f.pad, col = p.state !== "idle" ? "#8fd0ff" : p.quote.reason === "locked" ? COL.dim : p.quote.ok ? COL.ok : COL.red;
       const head = p.state === "waiting" ? `PICKUP IN ${clock(p.remaining)}` : p.state === "hovering" ? `PICKUP HERE · LEAVES IN ${clock(p.remaining)}` : p.state === "lifting" ? "LIFTING" : `PAD ${p.dist >= 1000 ? (p.dist / 1000).toFixed(1) + " km" : Math.round(p.dist) + " m"}`;
       lines.push(`<div style="font-size:12px;color:${col};margin-top:4px"><span style="letter-spacing:0.08em">${head}</span>`
@@ -208,13 +218,12 @@ export class ExpeditionHud {
       const r = e.last, what = `${r.scrap} scrap${r.items ? ` and ${r.items} item${r.items > 1 ? "s" : ""}` : ""}`;
       const text = r.reason === "banked" ? `Banked ${what}` : r.reason === "extracted" ? `Extracted: banked ${what}` : r.reason === "destroyed" ? `Mech destroyed: ${what} lost` : r.reason === "pilot" ? `Pilot killed: ${what} lost`
         : r.reason === "fuel" ? `Out of fuel: recovered, ${what} lost` : `Recovered: ${what} lost`;
-      this.noteEl.textContent = `${text} · ${clock(r.duration)} out`;
-      this.noteEl.style.color = r.reason === "banked" || r.reason === "extracted" ? "#bdf0c8" : "#ffb09a";
-      this.noteT = 4;
+      const home = r.reason === "banked" || r.reason === "extracted", empty = !r.scrap && !r.items;
+      this.note(`${home && empty ? "Back aboard, empty-handed" : text} · ${clock(r.duration)} out`, home ? "#bdf0c8" : "#ffb09a", 4);
       this.fadeText.textContent = r.reason === "extracted" ? "Extraction · flying home" : r.reason === "destroyed" ? "Mech lost · recovering the pilot" : r.reason === "pilot" ? "Pilot killed · the convoy recovers the mech" : r.reason === "fuel" ? "Out of fuel · recovery" : "Recovery";
     }
-    this.noteT = Math.max(0, this.noteT - dt);
-    this.noteEl.style.opacity = String(Math.min(1, this.noteT));
+    for (const n of this.notes) { n.t -= dt; n.el.style.opacity = String(Math.max(0, Math.min(1, n.t))); }
+    this.notes = this.notes.filter((n) => n.t > 0 || (n.el.remove(), false));
     this.fadeEl.style.opacity = String(e.fade);
   }
 }
