@@ -138,7 +138,9 @@ export function cbox(P: Piece, c: V3, w: number, h: number, d: number, sec: Sect
   const ring = (y: number, hw: number, hd: number, k: number) => [[-hw + k, -hd], [hw - k, -hd], [hw, -hd + k], [hw, hd - k], [hw - k, hd], [-hw + k, hd], [-hw, hd - k], [-hw, -hd + k]]
     .map(([x, z]) => v(x, y, z).applyQuaternion(q).add(c));
   const tw = (w / 2) * (o.topW ?? 1), td = (d / 2) * (o.topD ?? 1);
-  prim(P, [ring(-h / 2, w / 2, d / 2, ch), ring(h / 2 - ch, w / 2 + (tw - w / 2) * (1 - ch / h), d / 2 + (td - d / 2) * (1 - ch / h), ch), ring(h / 2, tw - ch, td - ch, ch * 0.5)], sec);
+  // The top's inset never crosses its middle on a thin plate.
+  const inset = Math.min(ch, tw * 0.6, td * 0.6), k = Math.min(ch * 0.5, (tw - inset) * 0.8, (td - inset) * 0.8);
+  prim(P, [ring(-h / 2, w / 2, d / 2, ch), ring(h / 2 - ch, w / 2 + (tw - w / 2) * (1 - ch / h), d / 2 + (td - d / 2) * (1 - ch / h), ch), ring(h / 2, tw - inset, td - inset, k)], sec);
 }
 
 /** Build something on both sides (x mirrored by the side's sign). */

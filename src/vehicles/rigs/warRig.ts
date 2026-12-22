@@ -83,7 +83,7 @@ export function warRig(val: CarValues): RigLayout {
   const n = 4, step = (tl - 0.36) / n;
   for (let i = 0; i < n; i++) {
     const z0 = tb + 0.18 + i * step + 0.07, z1 = z0 + step - 0.14;
-    prim(P, [at(z0, 1.0), at(z0 + 0.05, 1.045), at(z1 - 0.05, 1.045), at(z1, 1.0)], i === 1 ? "secondary" : "plating");
+    prim(P, [at(z0, 1.0), at(z0 + 0.05, 1.045), at(z1 - 0.05, 1.045), at(z1, 1.0)], i === 1 ? "detail" : i === 3 ? "secondary" : "plating");
     if (i % 2 === 0) mirrored((s) => cbox(P, v(s * r * 1.045, ty, (z0 + z1) / 2), 0.05, 0.5, (z1 - z0) * 0.62, "secondary", { ch: 0.02 }));
   }
   for (const z of [tf - 0.45, (tf + tb) / 2, tb + 0.45]) across(P, [[z - 0.12, deck], [z + 0.12, deck], [z + 0.12, ty - 0.2], [z - 0.12, ty - 0.2]], -w * 0.42, w * 0.42, "dark", 0.02);

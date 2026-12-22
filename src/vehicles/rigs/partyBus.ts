@@ -33,7 +33,7 @@ export function partyBus(val: CarValues): RigLayout {
     const stops = [back + 0.1, ...axles.map((a) => a.z).reverse(), front - 0.2];
     for (let i = 0; i + 1 < stops.length; i++) {
       const a = stops[i] + (i ? R + 0.28 : 0), b = stops[i + 1] - (i + 2 < stops.length ? R + 0.28 : 0), n = Math.max(1, Math.round((b - a) / 1.3));
-      if (b - a > 0.25) for (let k = 0; k < n; k++) sidePanel(P, s, x - 0.02, floor + 0.02, a + ((b - a) * (k + 0.5)) / n, (b - a) / n - 0.04, 0.62, (k + i) % 3 === 1 ? "mechanical" : "secondary", 0.06, 0.05);
+      if (b - a > 0.25) for (let k = 0; k < n; k++) sidePanel(P, s, x - 0.02, floor + 0.09, a + ((b - a) * (k + 0.5)) / n, (b - a) / n - 0.04, 0.62, (k + i) % 3 === 1 ? "mechanical" : "secondary", 0.06, 0.05);
     }
     for (const a of axles) mudguard(P, s, T, R, hubY, a.z, 0.6, "dark");
     cbox(P, v(s * (x + 0.005), floor + 0.78, mid), 0.03, 0.13, len * 0.93, "trim", { ch: 0.01 });

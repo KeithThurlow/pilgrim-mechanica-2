@@ -51,7 +51,7 @@ class Kit {
   cyl(r: number, len: number, at: V3, color: number, rot: V3 = [0, 0, 0], seg = 8, r2 = r) {
     return this.add(new THREE.CylinderGeometry(r, r2, len, seg), at, rot, color);
   }
-  ball(r: number, at: V3, color: number) { return this.add(new THREE.IcosahedronGeometry(r, 2), at, [0, 0, 0], color); }
+  ball(r: number, at: V3, color: number) { return this.add(new THREE.SphereGeometry(r, 10, 7), at, [0, 0, 0], color); }
   /** A bar between two points. */
   bar(a: V3, b: V3, r: number, color: number) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
