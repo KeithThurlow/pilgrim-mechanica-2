@@ -4,4 +4,4 @@
 - Checked: a still of the flamer and Inferno projector; the full `npm test`. Not measured: GPU cost on a real card.
 
 ## Decisions
-- For Keith to revisit: whether the flames in motion are too busy (Flame look › Torn edges) (Claude).
+- For Keith to revisit: whether the flames in motion are too busy; how torn they are is fixed in the shader for now (Claude).

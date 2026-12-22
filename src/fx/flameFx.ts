@@ -10,7 +10,7 @@
 // that runs out of fuel in the air (aimed past the reach) lets go of its arc and rises as a growing fireball that
 // turns to smoke. Smoke only from fire that's burning down.
 import * as THREE from "three/webgpu";
-import { instancedBufferAttribute, uv, smoothstep, float, sin, positionWorld, time, max, mix, uniform } from "three/tsl";
+import { instancedBufferAttribute, uv, smoothstep, float, sin, positionWorld, time, max, mix } from "three/tsl";
 import { phoneLite } from "../core/phoneQuality";
 import { FlameBlobs } from "./flameBlobs";
 import { FlameStreams, type StreamGround } from "./flameStream";
@@ -39,7 +39,7 @@ export interface FlameLook {
   flameGroundLife: number; flameSlide: number; flameGroundDrag: number; flameRiseLife: number; flameBuoy: number;
   flameStretch: number; flameGrowFly: number; flameGrowGround: number; flameGrowRise: number; flameLicks: number;
   flameLightEvery: number; flameBallLights: number; flameBlob: number; flameLump: number; flameHalo: number;
-  flameSmoke: number; flameSmokeRise: number; flameSmokeSize: number; flameTorn: number; flameHitSplash: number; flameHitDrip: number;
+  flameSmoke: number; flameSmokeRise: number; flameSmokeSize: number; flameHitSplash: number; flameHitDrip: number;
   flameTube: number; flameTubeNear: number; flameTubeFar: number; flameTubeLump: number; flameTubeEvery: number;
   flameShed: number; flameEndFire: number; flameEndSize: number;
 }
@@ -48,7 +48,7 @@ const LOOK: FlameLook = {
   flameGroundLife: 5.5, flameSlide: 0.3, flameGroundDrag: 4, flameRiseLife: 0.9, flameBuoy: 6,
   flameStretch: 0.08, flameGrowFly: 1.6, flameGrowGround: 2.2, flameGrowRise: 3, flameLicks: 0.4,
   flameLightEvery: 12, flameBallLights: 6, flameBlob: 1, flameLump: 0.5, flameHalo: 0.25,
-  flameSmoke: 1, flameSmokeRise: 1.6, flameSmokeSize: 3.2, flameTorn: 0.34, flameHitSplash: 2, flameHitDrip: 0.3,
+  flameSmoke: 1, flameSmokeRise: 1.6, flameSmokeSize: 3.2, flameHitSplash: 2, flameHitDrip: 0.3,
   flameTube: 1, flameTubeNear: 0.1, flameTubeFar: 1, flameTubeLump: 0.6, flameTubeEvery: 0.025,
   flameShed: 2.5, flameEndFire: 0.85, flameEndSize: 0.75,
 };
@@ -104,12 +104,11 @@ export class FlameFx {
   private glows: number[] = [];
   /** Look values (the Flame stream sliders; the arsenal sets them). */
   look: FlameLook = { ...LOOK };
-  private torn = uniform(LOOK.flameTorn);
   /** For the headless check: told where each gob lands (GROUND) or burns out in the air (RISE). */
   probe: ((what: number, x: number, y: number, z: number) => void) | null = null;
 
   /** Takes the Flame stream and Flame look sliders (any values object holding them; missing keys keep the default). */
-  tune(v: Partial<FlameLook>) { for (const k in LOOK) { const x = (v as Record<string, number>)[k]; (this.look as unknown as Record<string, number>)[k] = typeof x === "number" ? x : LOOK[k as keyof FlameLook]; } this.torn.value = this.look.flameTorn; }
+  tune(v: Partial<FlameLook>) { for (const k in LOOK) { const x = (v as Record<string, number>)[k]; (this.look as unknown as Record<string, number>)[k] = typeof x === "number" ? x : LOOK[k as keyof FlameLook]; } }
 
   /** A pouring nozzle's cone this frame (src/fx/flameBlobs.ts). */
   cone(from: THREE.Vector3, dir: THREE.Vector3, len: number, r: number, cold: boolean, cut = 1) {
@@ -141,7 +140,7 @@ export class FlameFx {
         // its rim, so sprites lying over each other read as one body of fire, smoke or mist. Sines, like the smoke's billow.
         const up = pw.y.sub(time.mul(fray ? 0.7 : 2.6)), a1 = pw.x.mul(3.1).add(pw.z.mul(1.7)), a2 = pw.z.mul(3.4).sub(pw.x.mul(1.3));
         const lobes = sin(a1.add(sin(up.mul(2.3).add(a2)).mul(1.4))).add(sin(a2.mul(2.1).sub(up.mul(4.1)).add(sin(a1.mul(1.7)).mul(1.2))).mul(0.6)).div(1.6);
-        const body = float(1).sub(r).add(lobes.mul(this.torn).mul(smoothstep(0.05, 0.6, r)));
+        const body = float(1).sub(r).add(lobes.mul(0.34).mul(smoothstep(0.05, 0.6, r)));
         const torn = smoothstep(additive ? 0.02 : 0.08, additive ? 0.85 : 0.5, body).mul(smoothstep(0, 0.12, float(1).sub(r))).mul(d.w);
         mat.opacityNode = fray ? torn.mul(frayN) : torn;
         // Thin parts burn a deeper shade of their own colour (orange to red, ice to blue), the thick middle brightest.
