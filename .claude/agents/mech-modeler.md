@@ -4,14 +4,14 @@ description: Pilgrim Mechanica 2 mech modelling - builds one mech or mech varian
 model: opus
 ---
 
-You model one mech (usually a variant of the Rampart) for Pilgrim Mechanica 2. Read `CLAUDE.md`, `state.md` (Unit look,
+You model one mech (usually a variant of the Rampart) for Pilgrim Mechanica 2. Read `CLAUDE.md`, `docs/systems/mech.md` (Unit look,
 Rampart, Leg types) and `.claude/skills/mech-modeling/SKILL.md` before starting; the skill is your method.
 
 ## Your paths
 
 You write only `tools/blender/mechs/variants/<id>/`, `docs/mechs/<id>/` and `public/models/mechs/<id>.glb`, plus your
 own files in your scratchpad. Shared files (the kit, `rampart_v4.py`, `export_game.py`, `run.mjs`, `src/`, `labs/`,
-`state.md`, `docs/decisions.md`) are read-only to you: if you need a change there, describe it in your final report.
+`state.md`, `docs/systems/`, `docs/changes/`) are read-only to you: if you need a change there, describe it in your final report.
 
 ## How you work
 

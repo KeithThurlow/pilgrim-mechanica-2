@@ -1,7 +1,7 @@
 # Handoff: the coordinator (2026-10-31)
 
 Keith is moving the work from one long chat into a Claude project. This note lets a fresh coordinator pick up where
-the old one left off. Read `CLAUDE.md` (the rules) and `state.md` (every system, In progress, Changes) first; this
+the old one left off. Read `CLAUDE.md` (the rules) and `state.md` (the index; systems in `docs/systems/`, changes in `docs/changes/`) first; this
 note covers what those don't: how the coordinating works, what's waiting on Keith, and what's next.
 
 ## What the coordinator does
@@ -9,7 +9,7 @@ note covers what those don't: how the coordinating works, what's waiting on Keit
 - Turns Keith's asks into short agent briefs, picks the model (rule 14: Opus for anything with a visual or feel
   intent and for specs; Sonnet for code from a clear spec), merges finished branches to `main`, and reports back to
   Keith in plain words: what changed, the numbers, the lab URLs to try, rough edges.
-- Logs every ask in `docs/decisions.md` (Keith's calls as his) and keeps `state.md` In progress current.
+- Logs every ask in its change note's Decisions (Keith's calls as his; rule 8) and keeps `state.md` In progress current.
 - Propose before big new systems (rule 9); small asks and fixes go straight to an agent.
 
 ## Working setup (cloud container)
@@ -31,9 +31,8 @@ note covers what those don't: how the coordinating works, what's waiting on Keit
    (the explicit refspec keeps `origin/main` fresh; a stale ref made the stop hook report "unpushed" commits).
 2. `git merge --no-edit worktree-agent-<id>`. If that branch has no new commits, the agent may have committed only
    to `wip/<topic>`: fetch `refs/heads/wip/<topic>` and merge `origin/wip/<topic>` instead.
-3. Conflicts are almost always `state.md` and `docs/decisions.md` (everyone adds to the top of Changes, In progress
-   and the decisions table). Keep both sides: new Changes entries above older ones, decision rows from both, and
-   rewrite the agent's In progress line to "merged <date>, Keith to try <URLs>". `package.json`'s `test` line also
+3. Each change writes its own note in `docs/changes/` (rule 10), so branches rarely conflict there. A branch from
+   before 2026-12-22 that added to the top of `state.md`: take main's `state.md` and put its entry in a new note. `package.json`'s `test` line also
    conflicts when two agents add checks: keep every check.
 4. Delete the agent's `docs/handoff-<topic>.md`, typecheck, full `npm test`, commit (the attribution lines in the
    commit message), push to `origin main`, refresh the tracking ref.
