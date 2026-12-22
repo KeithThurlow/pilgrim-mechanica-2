@@ -342,6 +342,13 @@ export class ExpeditionLoop {
     this.forts.sw.keepOut = this.zone;
     this.bands.keepOut = this.zone;
     this.forts.onGate = (e) => { if (e.type === "gateDown") this.hud.note("Gate down", "#ffb347", 3); };
+    // What a crusher ate comes back out of it, as far as the cargo holds.
+    this.crushers.onBelly = (scrap, x, z) => {
+      if (this.exp.state !== "out") return;
+      const n = Math.min(scrap, Math.floor(this.exp.scrapRoom));
+      if (n > 0) { this.exp.add({ kind: "scrap", amount: n, label: "Crusher" }); this.loot.spill(x, z, n); }
+      this.hud.note(n > 0 ? `Crusher split open · +${n} scrap it had eaten` : "Crusher split open · cargo full, its scrap is lost", "#ffcf7a", 4);
+    };
     this.banditCamps.onKill = (_i, _gen, x, z) => { if (this.exp.state === "out") this.loot.drops.fromKill(`b${_i}.${_gen}`, banditThreat(v), x, z, this.dropCtx(x, z)); this.quests?.killed("bandit", x, z); };
     this.sites.onLoot = (label, scrap, s) => {
       this.stripped++; this.exp.add({ kind: "scrap", amount: scrap, label }); this.loot.spotDone(s, scrap); this.quests?.stripped(s.poi);

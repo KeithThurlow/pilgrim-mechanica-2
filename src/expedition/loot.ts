@@ -130,6 +130,9 @@ export class FieldLoot {
     this.drops.fromSpot(s.id, s.x, s.z, this.at(s.x, s.z));
   }
 
+  /** Scrap spilling out of a wreck (a crusher's belly): the same clumps, no item roll. */
+  spill(x: number, z: number, scrap: number) { this.clumps.burst(x, this.field.height(x, z), z, scrap); }
+
   /** A drop of this rarity (and level) a few metres ahead of (x, z) (the lab's ?drop=rarity,level). */
   force(rarity: Rarity, x: number, z: number, heading: number, level?: number) {
     const k = this.forced++, a = heading + (k % 5 - 2) * 0.35;
