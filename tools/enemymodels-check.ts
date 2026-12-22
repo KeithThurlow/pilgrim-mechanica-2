@@ -6,6 +6,7 @@ import { cutterBody } from "../src/combat/robotModels/cutter";
 import { quadBody, quadTurret, quadWeapon } from "../src/combat/robotModels/quad";
 import { midShin, midThigh } from "../src/combat/robotModels/midLeg";
 import { excavatorBody, excavatorFoot, excavatorShin, excavatorThigh } from "../src/combat/robotModels/excavator";
+import * as K from "../src/combat/robotModels/crusher";
 
 let failed = 0;
 const fail = (m: string) => { failed++; console.log("FAIL " + m); };
@@ -25,6 +26,16 @@ const MODELS: [string, THREE.BufferGeometry, number, [number, number, number]][]
   ["excavator thigh", excavatorThigh(), 500, [0.15, 1.15, 0.15]],
   ["excavator shin", excavatorShin(), 700, [0.15, 1.05, 0.16]],
   ["excavator foot", excavatorFoot(), 300, [1, 1.05, 1]],
+  ["crusher hull", K.crusherHull(), 4400, [0.65, 0.4, 0.5]],
+  ["crusher cowl", K.crusherCowl(), 2100, [0.3, 0.3, 0.2]],
+  ["crusher fan", K.crusherFan(), 400, [0.21, 0.21, 0.15]],
+  ["crusher cutters", K.crusherCutters(), 150, [0.21, 0.21, 0.05]],
+  ["crusher fang", K.crusherFang(), 60, [0.1, 0.2, 0.1]],
+  ["crusher arm", K.crusherArm(1), 220, [0.1, 0.1, 0.2]],
+  ["crusher forearm", K.crusherForearm(), 220, [0.1, 0.1, 0.2]],
+  ["crusher jaw", K.crusherJaw(1), 100, [0.1, 0.1, 0.25]],
+  ["crusher thigh", K.crusherThigh(), 500, [0.15, 1.2, 0.15]],
+  ["crusher shin", K.crusherShin(), 400, [0.15, 1.15, 0.16]],
 ];
 for (const [name, g, most, reach] of MODELS) {
   const p = g.getAttribute("position"), c = g.getAttribute("color"), n = g.getAttribute("normal"), tris = p.count / 3;

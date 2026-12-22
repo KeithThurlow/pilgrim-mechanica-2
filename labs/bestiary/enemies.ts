@@ -56,13 +56,14 @@ export const ENEMIES: EnemyEntry[] = [
   robot("cutter", "Cutter", 4.6, 1.2, { mid: 1, big: 0, quad: 0 }),
   ...["minigun", "rockets", "laser", "rail"].map((w, k) => robot(`quad-${w}`, `Weapon quad: ${w}`, 5.4, 1.6, { mid: 1, big: 0, quad: 1, weapon: k })),
   robot("excavator", "Excavator (big walker)", 17, 9, { mid: 0, big: 1 }),
-  {
-    id: "crusher", label: "Crusher", size: 11, look: 2.4,
+  ...[0, 1].map((spin): EnemyEntry => ({
+    id: spin ? "crusher-feeding" : "crusher", label: spin ? "Crusher, feeding" : "Crusher", size: 11, look: 2.4,
     make(field) {
       const c = new Crusher(1, { ...CRUSHER_DEFAULTS }, field, 0, 0, 0), body = new CrusherBody();
+      c.spin = spin;
       return shown(body.root, (dt) => body.update(c, dt));
     },
-  },
+  })),
   {
     id: "strider", label: "Strider", size: 9, look: 4,
     make(field) {
