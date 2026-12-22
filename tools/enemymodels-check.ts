@@ -5,6 +5,7 @@ import { scrapperBody, scrapperShin, scrapperThigh } from "../src/combat/robotMo
 import { cutterBody } from "../src/combat/robotModels/cutter";
 import { quadBody, quadTurret, quadWeapon } from "../src/combat/robotModels/quad";
 import { midShin, midThigh } from "../src/combat/robotModels/midLeg";
+import { excavatorBody, excavatorFoot, excavatorShin, excavatorThigh } from "../src/combat/robotModels/excavator";
 
 let failed = 0;
 const fail = (m: string) => { failed++; console.log("FAIL " + m); };
@@ -20,6 +21,10 @@ const MODELS: [string, THREE.BufferGeometry, number, [number, number, number]][]
   ...[0, 1, 2, 3].map((w) => [`quad weapon ${w}`, quadWeapon(w), 1500, [0.5, 0.5, 0.66]] as [string, THREE.BufferGeometry, number, [number, number, number]]),
   ["mid thigh", midThigh(), 220, [0.1, 1.15, 0.12]],
   ["mid shin", midShin(), 240, [0.1, 1.05, 0.12]],
+  ["excavator", excavatorBody(), 5300, [0.65, 0.75, 0.95]],
+  ["excavator thigh", excavatorThigh(), 500, [0.15, 1.15, 0.15]],
+  ["excavator shin", excavatorShin(), 700, [0.15, 1.05, 0.16]],
+  ["excavator foot", excavatorFoot(), 300, [1, 1.05, 1]],
 ];
 for (const [name, g, most, reach] of MODELS) {
   const p = g.getAttribute("position"), c = g.getAttribute("color"), n = g.getAttribute("normal"), tris = p.count / 3;

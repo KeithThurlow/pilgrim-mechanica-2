@@ -20,13 +20,14 @@ import {
   QUAD_TURRET_Y, QUAD_GUN_X,
 } from "./robotLegs";
 import {
-  bigBodyGeometry, sawGeometry, bucketGeometry, pipeGeometry, knuckleGeometry,
-  WHITE, WHITE_DIM, JOINT, DARK, ROBOT_PALETTE,
+  sawGeometry, pipeGeometry,
+  DARK, ROBOT_PALETTE,
 } from "./robotShapes";
 import { scrapperBody, scrapperThigh, scrapperShin } from "./robotModels/scrapper";
 import { cutterBody } from "./robotModels/cutter";
 import { quadBody, quadTurret, quadWeapon } from "./robotModels/quad";
 import { midThigh, midShin } from "./robotModels/midLeg";
+import { excavatorBody, excavatorThigh, excavatorShin, excavatorFoot } from "./robotModels/excavator";
 import { LAMP_ROBOT, LAMP_ROBOT_GLOW, type LampEmit } from "../world/lamps";
 import { BIG_CORE_Y, BIG_CORE_R, stumpWay } from "./robotWeakPoints";
 import { RobotBeamDraw } from "./robotBeamDraw";
@@ -91,9 +92,9 @@ const hash01 = (x: number) => { const h = Math.sin(x) * 43758.5453; return h - M
 
 export class RobotsDraw {
   readonly group = new THREE.Group();
-  private smallBodies: Pool; private smallThighs: Pool; private smallShins: Pool; private midThighs: Pool; private midShins: Pool; private midBodies: Pool; private bigBodies: Pool; private quadBodies: Pool; private quadTurrets: Pool; private quadGuns: Pool[];
+  private smallBodies: Pool; private smallThighs: Pool; private smallShins: Pool; private midThighs: Pool; private midShins: Pool; private midBodies: Pool; private bigBodies: Pool; private bigThighs: Pool; private bigShins: Pool; private quadBodies: Pool; private quadTurrets: Pool; private quadGuns: Pool[];
   private mt = new THREE.Matrix4(); private qt = new THREE.Quaternion();
-  private saws: Pool; private buckets: Pool; private limbs: Pool; private cables: Pool; private knuckles: Pool; private lamps: Pool; private cores: Pool;
+  private saws: Pool; private buckets: Pool; private limbs: Pool; private cables: Pool; private lamps: Pool; private cores: Pool;
   private roll = new Float32Array(ROBOT_MAX);
   private sawA = new Float32Array(ROBOT_MAX);
   private gen = new Uint32Array(ROBOT_MAX);
@@ -191,12 +192,13 @@ export class RobotsDraw {
     this.quadBodies = pool(quadBody(), cap(512));
     this.quadTurrets = pool(quadTurret(), cap(512));
     this.quadGuns = [0, 1, 2, 3].map((w) => pool(quadWeapon(w), cap(256)));
-    this.bigBodies = pool(bigBodyGeometry(), cap(256));
+    this.bigBodies = pool(excavatorBody(), cap(256));
+    this.bigThighs = pool(excavatorThigh(), cap(256) * WALK_LEGS);
+    this.bigShins = pool(excavatorShin(), cap(256) * WALK_LEGS);
     this.saws = pool(sawGeometry(), M, lamp, false);
-    this.buckets = pool(bucketGeometry(), cap(256) * WALK_LEGS);
-    this.limbs = pool(pipeGeometry(10), cap(256) * WALK_LEGS * 6);
+    this.buckets = pool(excavatorFoot(), cap(256) * WALK_LEGS);
+    this.limbs = pool(pipeGeometry(10), cap(256) * WALK_LEGS);
     this.cables = pool(pipeGeometry(5), M * 16);
-    this.knuckles = pool(knuckleGeometry(), cap(256) * WALK_LEGS * 2);
     this.lamps = pool(new THREE.BoxGeometry(1, 1, 1), M * 3, lamp, false);
     // Big ones' reactors on top (src/combat/robotWeakPoints.ts): a glowing orb.
     this.cores = pool(new THREE.IcosahedronGeometry(1, 1), cap(256), lamp, false);
@@ -279,7 +281,7 @@ export class RobotsDraw {
       const k = sw.kind[i];
       if (k === BIG) this.big(i); else if (k === MID) this.mid(i, dt); else this.small(i, dt);
     }
-    for (const p of [this.smallBodies, this.smallThighs, this.smallShins, this.midThighs, this.midShins, this.midBodies, this.bigBodies, this.quadBodies, this.quadTurrets, ...this.quadGuns, this.saws, this.buckets, this.limbs, this.cables, this.knuckles, this.lamps, this.cores]) p.finish();
+    for (const p of [this.smallBodies, this.smallThighs, this.smallShins, this.midThighs, this.midShins, this.midBodies, this.bigBodies, this.bigThighs, this.bigShins, this.quadBodies, this.quadTurrets, ...this.quadGuns, this.saws, this.buckets, this.limbs, this.cables, this.lamps, this.cores]) p.finish();
     this.beamDraw.update(dt);
     this.coreWarn.update(dt, sw.cores);
   }
@@ -494,6 +496,7 @@ export class RobotsDraw {
     c.copy(this.white).multiplyScalar(0.92 + sw.seed[i] * 0.1); if (dead) c.multiplyScalar(0.4);
     this.heatTint(i, c);
     this.bigBodies.put(m, c);
+    const legC = this.legC.copy(c);
     // The reactor on its mast: cyan, flickering as its health runs down; dark once it's dead.
     {
       const share = sw.maxHp[i] > 0 ? Math.max(0, sw.hp[i] / sw.maxHp[i]) : 1;
@@ -518,7 +521,7 @@ export class RobotsDraw {
     this.beacon.copy(lin(BLUE_DIM)).lerp(lin(BLUE), 0.3 + 0.7 * charge);
     const lens = 0.16 + 0.08 * charge;
     this.lamp(m, 0, -BIG_BODY_H * 0.62 - 0.045, 0.2, lens, 0.02, lens, dead ? OFF : this.beacon);
-    // Legs: a short white thigh to a knee level with the body, a long shin (white sleeve over a dark rod) to the foot.
+    // Legs: a short thigh to a knee level with the body, a long shin to the foot.
     const { hip, knee, tip, foot, d2, sp, tg, va, vb } = this;
     const footH = BIG_SPEC.toe * H;
     for (let k = 0; k < WALK_LEGS; k++) {
@@ -529,31 +532,15 @@ export class RobotsDraw {
       sp.set(Math.sin(a), 0, Math.cos(a)); tg.set(Math.cos(a), 0, -Math.sin(a));
       d2.subVectors(tip, knee);
       const shin = d2.length(); d2.multiplyScalar(1 / Math.max(1e-4, shin));
-      const dim = dead ? 0.45 : 1;
-      c.copy(lin(WHITE)).multiplyScalar(dim);
-      this.beam(this.limbs, hip, knee, S * 0.15, S * 0.15, tg, c);
+      this.beam(this.bigThighs, hip, knee, S, S, tg, legC);
       if (lost & (1 << k)) {
         // Shot through: a short charred stub below the knee, nothing below.
         va.copy(knee).addScaledVector(d2, Math.min(shin * 0.16, S * 0.5));
         c.copy(lin(DARK)).multiplyScalar(0.6);
-        this.beam(this.limbs, knee, va, S * 0.1, S * 0.1, tg, c);
-        this.knuckle(knee, S * 0.17, c);
-        this.knuckle(hip, S * 0.12, c);
+        this.beam(this.limbs, knee, va, S * 0.12, S * 0.1, tg, c);
         continue;
       }
-      va.copy(knee).addScaledVector(d2, shin * 0.6);
-      this.beam(this.limbs, knee, va, S * 0.12, S * 0.12, tg, c);
-      c.copy(lin(JOINT)).multiplyScalar(dim);
-      this.beam(this.limbs, va, tip, S * 0.065, S * 0.065, tg, c);
-      // Bands: a dark collar where the sleeve ends, a white one low on the rod.
-      vb.copy(va).addScaledVector(d2, -S * 0.05);
-      this.beam(this.limbs, vb, va, S * 0.13, S * 0.13, tg, c);
-      c.copy(lin(WHITE_DIM)).multiplyScalar(dim);
-      va.copy(knee).addScaledVector(d2, shin * 0.78); vb.copy(va).addScaledVector(d2, S * 0.12);
-      this.beam(this.limbs, va, vb, S * 0.085, S * 0.085, tg, c);
-      c.copy(lin(DARK)).multiplyScalar(dim);
-      this.knuckle(knee, S * 0.17, c);
-      this.knuckle(hip, S * 0.12, c);
+      this.beam(this.bigShins, knee, tip, S, S, tg, legC);
       // Two cables looping from under the thorax's rim down to the shin.
       for (let j = 0; j < 2; j++) {
         this.local(va, p, Math.sin(BIG_SPEC.angles[k] + (j ? 0.25 : -0.25)) * 0.5 * S, -BIG_BODY_H * 0.3 * S, Math.cos(BIG_SPEC.angles[k] + (j ? 0.25 : -0.25)) * 0.5 * S);
@@ -563,8 +550,7 @@ export class RobotsDraw {
       // Foot: a dark pad under the shin.
       this.basis(this.ay, sp.x, sp.z);
       this.m2.compose(tip, this.q, s.setScalar(footH));
-      c.copy(this.white).multiplyScalar(dead ? 0.45 : 0.9 + sw.seed[i] * 0.1);
-      this.buckets.put(this.m2, c);
+      this.buckets.put(this.m2, legC);
     }
     // Tendrils: five pipes hanging from the abdomen's underside, swaying and trailing the walk.
     this.q.copy(q);
@@ -665,11 +651,5 @@ export class RobotsDraw {
     m.makeBasis(bx.multiplyScalar(w), by.multiplyScalar(len), bz.multiplyScalar(d));
     m.setPosition(a);
     pool.put(m, c);
-  }
-
-  /** A knuckle (pin housing) at p. */
-  private knuckle(at: THREE.Vector3, size: number, c: THREE.Color) {
-    this.m.compose(at, this.qa.identity(), this.s.setScalar(size));
-    this.knuckles.put(this.m, c);
   }
 }
