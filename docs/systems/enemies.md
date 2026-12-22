@@ -23,7 +23,7 @@ From an older copy of this entry (check against the code before relying on it): 
 - **Where:** `src/look/modelKit.ts` (the kit), `src/combat/robotModels/` (one file per model), `src/combat/robotPalette.ts`
 - **Lab:** `labs/bestiary/`; check `tools/enemymodels-check.ts` (closed faces, triangle budgets, bounds)
 
-Built in code on the weapon kit's solids (lofts, lathes, plates), so a save shows in the browser at once. A model is a `Piece`; `bake` turns its paint sections into vertex colours with the shade of its own shape baked in, and gives one merged geometry for the instanced drawers. `shell` makes the robots' signature: curved white armour segments standing off a dark core. Leg bones are pieces too, authored in × size with y 0..1 along the bone (`perLength`) and stretched joint to joint. Done: scrapper, cutter, weapon quads and their four weapons, excavator, crusher. The look: `docs/art-style.md`, Enemies.
+Built in code on the weapon kit's solids (lofts, lathes, plates), so a save shows in the browser at once. A model is a `Piece`; `bake` turns its paint sections into vertex colours with the shade of its own shape baked in, and gives one merged geometry for the instanced drawers. `shell` makes the robots' signature: curved white armour segments standing off a dark core. Leg bones are pieces too, authored in × size with y 0..1 along the bone (`perLength`) and stretched joint to joint. Done: scrapper, cutter, weapon quads and their four weapons, excavator, crusher, strider. The look: `docs/art-style.md`, Enemies.
 
 ## Humanoid robots
 
