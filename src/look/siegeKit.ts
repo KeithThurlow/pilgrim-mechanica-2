@@ -151,25 +151,53 @@ export interface PieceOptions {
 
 /** Collects kit pieces into one geometry for kitMaterial. */
 export class KitGeo {
-  private pos: number[] = []; private nor: number[] = []; private cols: number[] = [];
-  private a: number[] = []; private b: number[] = []; private t: number[] = []; private idx: number[] = [];
+  // Grown by doubling: a fortress is about 130k vertices, built in one go as it streams in.
+  private pos = new Float32Array(3 * 512); private nor = new Float32Array(3 * 512); private cols = new Float32Array(3 * 512);
+  private a = new Float32Array(4 * 512); private b = new Float32Array(3 * 512); private t = new Float32Array(3 * 512);
+  private idx = new Uint32Array(1024);
+  private n = 0;
+  private ni = 0;
 
-  get empty() { return this.idx.length === 0; }
+  get empty() { return this.ni === 0; }
   /** Triangles so far. */
-  get tris() { return this.idx.length / 3; }
+  get tris() { return this.ni / 3; }
+
+  /** Room for this many more vertices and indices. */
+  private room(verts: number, indices: number) {
+    let cap = this.pos.length / 3;
+    if (this.n + verts > cap) {
+      while (cap < this.n + verts) cap *= 2;
+      const grow = (d: Float32Array, k: number) => { const e = new Float32Array(cap * k); e.set(d); return e; };
+      this.pos = grow(this.pos, 3); this.nor = grow(this.nor, 3); this.cols = grow(this.cols, 3);
+      this.a = grow(this.a, 4); this.b = grow(this.b, 3); this.t = grow(this.t, 3);
+    }
+    let ci = this.idx.length;
+    if (this.ni + indices > ci) { while (ci < this.ni + indices) ci *= 2; const e = new Uint32Array(ci); e.set(this.idx); this.idx = e; }
+  }
+
+  private vertex(px: number, py: number, pz: number, nx: number, ny: number, nz: number, u: number, v: number, U: number, V: number, kind: number, seed: number, base: number, tx: number, ty: number, tz: number) {
+    const i = this.n++, j = i * 3, k = i * 4;
+    this.pos[j] = px; this.pos[j + 1] = py; this.pos[j + 2] = pz;
+    this.nor[j] = nx; this.nor[j + 1] = ny; this.nor[j + 2] = nz;
+    this.cols[j] = col.r; this.cols[j + 1] = col.g; this.cols[j + 2] = col.b;
+    this.a[k] = u; this.a[k + 1] = v; this.a[k + 2] = U; this.a[k + 3] = V;
+    this.b[j] = kind; this.b[j + 1] = seed; this.b[j + 2] = base;
+    this.t[j] = tx; this.t[j + 1] = ty; this.t[j + 2] = tz;
+  }
 
   /**
    * A rectangle: centre c, unit axes along u and v and the normal n (u × v = n), half sizes hu, hv; (fu, fv) is where
    * its middle sits on the whole face and (FU, FV) that face's half size (the rectangle itself by default).
    */
   private quad(c: THREE.Vector3, eu: THREE.Vector3, ev: THREE.Vector3, n: THREE.Vector3, hu: number, hv: number, kind: number, seed: number, base: number, fu = 0, fv = 0, FU = hu, FV = hv) {
-    const i = this.pos.length / 3;
-    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    this.room(4, 6);
+    const i = this.n;
+    for (let k = 0; k < 4; k++) {
+      const su = k === 1 || k === 2 ? 1 : -1, sv = k > 1 ? 1 : -1;
       P.copy(c).addScaledVector(eu, su * hu).addScaledVector(ev, sv * hv);
-      this.pos.push(P.x, P.y, P.z); this.nor.push(n.x, n.y, n.z); this.cols.push(col.r, col.g, col.b);
-      this.a.push(fu + su * hu, fv + sv * hv, FU, FV); this.b.push(kind, seed, base); this.t.push(eu.x, eu.y, eu.z);
+      this.vertex(P.x, P.y, P.z, n.x, n.y, n.z, fu + su * hu, fv + sv * hv, FU, FV, kind, seed, base, eu.x, eu.y, eu.z);
     }
-    this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    for (const k of [0, 1, 2, 0, 2, 3]) this.idx[this.ni++] = i + k;
   }
 
   /** A box of size (x, y, z) at m. kind: every side's; its u runs level where it can. */
@@ -194,9 +222,38 @@ export class KitGeo {
    * down past the floor, for uneven ground.
    */
   container(m: THREE.Matrix4, size: readonly [number, number, number], color: number, opt: PieceOptions & { door?: -1 | 0 | 1; skirt?: number } = {}) {
+    const base = opt.base ?? -1e3, key = `${size[0]},${size[1]},${size[2]},${opt.door ?? 0},${opt.skirt ?? 0},${base > -1e2 ? 1 : 0}`;
+    let T = MOULDS.get(key);
+    if (!T) { T = new KitGeo(); T.mould(IDENT, size, { ...opt, base: base > -1e2 ? 0 : -1e3 }); MOULDS.set(key, T); }
+    this.stamp(T, m, color, opt.seed ?? 0.5, base);
+  }
+
+  /** Another set of pieces, made at the origin in greys, put down at m (a turn and a move) in one colour. */
+  private stamp(T: KitGeo, m: THREE.Matrix4, color: number, seed: number, base: number) {
+    this.room(T.n, T.ni);
+    const e = m.elements, c = col.setHex(color), n0 = this.n;
+    for (let i = 0; i < T.n; i++) {
+      const j = i * 3, o = (n0 + i) * 3, x = T.pos[j], y = T.pos[j + 1], z = T.pos[j + 2], nx = T.nor[j], ny = T.nor[j + 1], nz = T.nor[j + 2], tx = T.t[j], ty = T.t[j + 1], tz = T.t[j + 2];
+      for (let k = 0; k < 3; k++) {
+        const a = e[k], b = e[4 + k], d = e[8 + k];
+        this.pos[o + k] = a * x + b * y + d * z + e[12 + k];
+        this.nor[o + k] = a * nx + b * ny + d * nz;
+        this.t[o + k] = a * tx + b * ty + d * tz;
+      }
+      const g = T.cols[j];
+      this.cols[o] = c.r * g; this.cols[o + 1] = c.g * g; this.cols[o + 2] = c.b * g;
+      this.b[o] = T.b[j]; this.b[o + 1] = seed; this.b[o + 2] = base;
+    }
+    this.a.set(T.a.subarray(0, T.n * 4), n0 * 4);
+    for (let i = 0; i < T.ni; i++) this.idx[this.ni + i] = T.idx[i] + n0;
+    this.n += T.n; this.ni += T.ni;
+  }
+
+  /** The container itself, in shades of white. */
+  private mould(m: THREE.Matrix4, size: readonly [number, number, number], opt: PieceOptions & { door?: -1 | 0 | 1; skirt?: number }) {
     const L = size[1] > size[0] && size[1] > size[2] ? 1 : size[0] > size[2] ? 0 : 2;
     const seed = opt.seed ?? 0.5, base = opt.base ?? -1e3, skirt = opt.skirt ?? 0;
-    const paint = new THREE.Color(color), frame = new THREE.Color(color).multiplyScalar(0.78);
+    const paint = new THREE.Color(1, 1, 1), frame = new THREE.Color(0.78, 0.78, 0.78);
     m.extractBasis(ax[0], ax[1], ax[2]); o.setFromMatrixPosition(m);
     const n = new THREE.Vector3(), eu = new THREE.Vector3(), ev = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3(), nn = new THREE.Vector3();
     const T = 0.17, D = phoneLite ? 0 : 0.07;
@@ -249,27 +306,27 @@ export class KitGeo {
     const g = g0.index ? g0.toNonIndexed() : g0;
     if (g !== g0) g0.dispose();
     g.computeVertexNormals();
-    const p = g.getAttribute("position"), n = g.getAttribute("normal"), M = m ?? IDENT, i0 = this.pos.length / 3;
+    const p = g.getAttribute("position"), n = g.getAttribute("normal"), M = m ?? IDENT, i0 = this.n;
+    this.room(p.count, p.count);
     nm.getNormalMatrix(M);
     M.extractBasis(ax[0], ax[1], ax[2]);
     col.setHex(color);
     for (let i = 0; i < p.count; i++) {
       P.fromBufferAttribute(p, i);
-      this.a.push(P.x, P.z, 1e3, 1e3);
+      const u = P.x, v = P.z;
       P.applyMatrix4(M);
       nv.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
-      this.pos.push(P.x, P.y, P.z); this.nor.push(nv.x, nv.y, nv.z); this.cols.push(col.r, col.g, col.b);
-      this.b.push(opt.kind ?? KIND.PLAIN, opt.seed ?? 0.5, opt.base ?? -1e3); this.t.push(ax[0].x, ax[0].y, ax[0].z);
-      this.idx.push(i0 + i);
+      this.vertex(P.x, P.y, P.z, nv.x, nv.y, nv.z, u, v, 1e3, 1e3, opt.kind ?? KIND.PLAIN, opt.seed ?? 0.5, opt.base ?? -1e3, ax[0].x, ax[0].y, ax[0].z);
+      this.idx[this.ni++] = i0 + i;
     }
     g.dispose();
   }
 
   build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), set = (k: string, d: number[], n: number) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(d), n));
+    const g = new THREE.BufferGeometry(), n = this.n, set = (k: string, d: Float32Array, w: number) => g.setAttribute(k, new THREE.BufferAttribute(d.slice(0, n * w), w));
     set("position", this.pos, 3); set("normal", this.nor, 3); set("color", this.cols, 3);
     set("kitA", this.a, 4); set("kitB", this.b, 3); set("kitT", this.t, 3);
-    g.setIndex(new THREE.BufferAttribute(this.pos.length / 3 > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx), 1));
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.idx.slice(0, this.ni) : new Uint16Array(this.idx.subarray(0, this.ni)), 1));
     return g;
   }
 
@@ -280,6 +337,9 @@ export class KitGeo {
     return m;
   }
 }
+
+/** Containers by size, doors and skirt, made once and stamped (KitGeo.container). */
+const MOULDS = new Map<string, KitGeo>();
 
 /** A steady 0..1 number from a place, so a piece keeps its look however often it's rebuilt. */
 export function dice(x: number, y: number, z = 0) { const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return h - Math.floor(h); }
