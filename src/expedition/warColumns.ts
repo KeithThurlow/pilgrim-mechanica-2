@@ -8,6 +8,7 @@
 import type { Param } from "../core/tweaks";
 import { hash4, rng } from "../world/pois";
 import { DEPTH_GROUP, scaled, type DangerFn } from "./depth";
+import { POINTS, WALKED_IN, type Gate } from "./pacing";
 import type { CarKind } from "../vehicles/car";
 
 export const COLUMN_DEFAULTS = {
@@ -68,9 +69,11 @@ export interface Column {
   /** Pulled to this place by noise until the time runs out. */
   lure: number;
   danger: number;
+  /** Sent by something the player set off (a fortress alarm, a lab flag): the pacing doesn't hold it. */
+  sent?: boolean;
 }
 
-export interface ColumnMe { x: number; z: number; out: boolean; loud: boolean }
+export interface ColumnMe { x: number; z: number; out: boolean; loud: boolean; gate?: Gate; standoff?: number }
 export type ColumnEvent = { type: "engage"; col: Column };
 
 /**
@@ -133,7 +136,7 @@ export class WarColumns {
   place(x: number, z: number, n: number, tx: number, tz: number, danger = 0): Column {
     const r = rng(hash4(this.v.colSeed, 77, this.placed, 1));
     const c: Column = { id: `col:test:${this.placed++}`, x, z, heading: Math.atan2(tx - x, tz - z), speed: this.v.colHuntSpeed, kinds: columnKinds(n, danger, this.v.colHeavyFar, r, this.v.colBusFrom),
-      health: 1, state: "hunt", turn: 10, tx, tz, lure: 600, danger };
+      health: 1, state: "hunt", turn: 10, tx, tz, lure: 600, danger, sent: true };
     this.cols.push(c);
     return c;
   }
@@ -196,6 +199,10 @@ export class WarColumns {
         c.speed = v.colSpeed;
         c.turn -= dt;
         if (c.turn <= 0) { c.turn = 8 + 14 * this.rand(); c.heading += (this.rand() - 0.5) * 1.6; }
+      }
+      // Not let in yet (src/expedition/pacing.ts): it circles at a distance. One sent out by a fortress comes as it likes.
+      if (m.gate && c.state === "hunt" && !c.sent && d < v.colEngage + (m.standoff ?? 0) && d > v.colEngage * WALKED_IN && !m.gate(c.id, c.kinds.length * POINTS.vehicle)) {
+        c.heading += Math.PI / 2 * (d < v.colEngage + (m.standoff ?? 0) * 0.5 ? 1.3 : 1); c.speed = v.colSpeed;
       }
       const nx = c.x + Math.sin(c.heading) * c.speed * dt, nz = c.z + Math.cos(c.heading) * c.speed * dt;
       if (this.avoid(nx, nz)) { c.heading += Math.PI * (0.6 + 0.4 * this.rand()); continue; }
