@@ -8,13 +8,16 @@ import { midShin, midThigh } from "../src/combat/robotModels/midLeg";
 import { excavatorBody, excavatorFoot, excavatorShin, excavatorThigh } from "../src/combat/robotModels/excavator";
 import * as K from "../src/combat/robotModels/crusher";
 import * as S from "../src/combat/robotModels/strider";
+import { carValues, type CarKind } from "../src/vehicles/car";
+import { rigBody, rigGun, rigWheelGeometry, type GunKind } from "../src/vehicles/rigs";
 import { droneFrame } from "../src/summon/droneModel";
 
 let failed = 0;
 const fail = (m: string) => { failed++; console.log("FAIL " + m); };
 
 /** Name, geometry, most triangles, and the most it may reach on each axis. */
-const MODELS: [string, THREE.BufferGeometry, number, [number, number, number]][] = [
+type Model = [string, THREE.BufferGeometry, number, [number, number, number]];
+const MODELS: Model[] = [
   ["scrapper", scrapperBody(), 520, [0.3, 0.45, 0.55]],
   ["scrapper thigh", scrapperThigh(), 90, [0.1, 1.2, 0.1]],
   ["scrapper shin", scrapperShin(), 60, [0.1, 1.05, 0.1]],
@@ -38,6 +41,14 @@ const MODELS: [string, THREE.BufferGeometry, number, [number, number, number]][]
   ["crusher jaw", K.crusherJaw(1), 100, [0.1, 0.1, 0.25]],
   ["crusher thigh", K.crusherThigh(), 500, [0.15, 1.2, 0.15]],
   ["crusher shin", K.crusherShin(), 400, [0.15, 1.15, 0.16]],
+  ...([["warRig", 9000, [1.7, 3.2, 6.6]], ["tank", 7500, [2, 1.3, 3.8]], ["partyBus", 8500, [2.3, 3.6, 6.5]]] as [CarKind, number, [number, number, number]][])
+    .map(([k, n, box]) => [k, rigBody(k, 0xa8552c, carValues(k))!.geometry, n, box] as Model),
+  ...([["light", 800], ["twin", 1600], ["auto", 1500], ["tank", 2200], ["salvaged", 2000]] as [GunKind, number][]).flatMap(([k, n]) => {
+    const g = rigGun(k, 0xa8552c);
+    return [[`gun ${k} mount`, g.housing, n, [1.3, 2, 2.2]], [`gun ${k}`, g.gun, n, [0.8, 0.5, 4.8]]] as Model[];
+  }),
+  ["rig wheel", rigWheelGeometry(0.7, 0.6, 1, false), 1400, [0.4, 0.72, 0.72]],
+  ["road wheel", rigWheelGeometry(0.36, 0.5, 1, true), 700, [0.35, 0.4, 0.4]],
   ["attack drone", droneFrame(), 2500, [0.7, 0.4, 0.7]],
   ["strider pelvis", S.striderPelvis(), 1000, [0.7, 0.35, 0.45]],
   ["strider spine", S.striderSpine(), 1700, [1.5, 1.3, 0.35]],

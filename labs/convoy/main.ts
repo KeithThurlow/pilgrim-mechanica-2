@@ -544,6 +544,7 @@ let picking = false;
 const panel = tweakPanel({
   id: "convoy-lab",
   title: "Convoy",
+  tuck: true,
   params: PARAMS,
   values: V,
   defaults: DEFAULTS,

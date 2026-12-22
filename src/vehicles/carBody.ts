@@ -1,8 +1,8 @@
-// Stand-in look for the raider vehicles: boxes and cylinders on the sim's body, wheels and turrets. Everything is
-// built from the kind's tuning values (axles, track, ride height, wheel size) so it sits on the sim's contacts.
-// One vertex-coloured material: the static body is one mesh, each wheel one, each turret two (yaw, pitch), so a
-// pickup costs about seven draw calls and the war rig or the tank about thirteen. Swapping in modelled parts later
-// means replacing these meshes, not the sim.
+// Draws the raider vehicles: a body on the sim's pose, wheels and turrets, everything placed from the kind's tuning
+// values (axles, track, ride height, wheel size) so it sits on the sim's contacts. The war rig, the tank, the party bus,
+// every turret and the code-built wheels are models in code (src/vehicles/rigs/); the trucks swap a Blender model in for
+// their boxes once it loads (carModels.ts). One vertex-coloured material: the static body is one mesh, each wheel one,
+// each turret two (yaw, pitch).
 //
 // Kinds: technical (pickup, MG on a post), gun truck (twin heavy guns), six-wheeler (three axles, an autocannon on a
 // ring), war rig (the band's lead truck: cab-over hauler with a fuel tank, ram plate, a gunner on the cab roof and
@@ -14,6 +14,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { carAxles, carValues, type CarKind, type CarSim, type CarValues } from "./car";
 import { LAMP_HEAD, LAMP_TAIL, type LampSpot } from "../world/lamps";
 import { drawBetweenTicks } from "../look/treeInterp";
+import { busFrame, rigBody, rigGun, rigWheelGeometry, type GunKind } from "./rigs";
 import { carModel, MODEL_FIT_KEYS, type CarModel } from "./carModels";
 
 const PAL = {
@@ -50,6 +51,7 @@ class Kit {
   cyl(r: number, len: number, at: V3, color: number, rot: V3 = [0, 0, 0], seg = 8, r2 = r) {
     return this.add(new THREE.CylinderGeometry(r, r2, len, seg), at, rot, color);
   }
+  ball(r: number, at: V3, color: number) { return this.add(new THREE.SphereGeometry(r, 10, 7), at, [0, 0, 0], color); }
   /** A bar between two points. */
   bar(a: V3, b: V3, r: number, color: number) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
@@ -90,98 +92,6 @@ function mesh(g: THREE.BufferGeometry, parent: THREE.Object3D) {
 interface WheelRig { pivot: THREE.Group; spin: THREE.Mesh; mount: THREE.Vector3; side: 1 | -1 }
 interface Turret { yawG: THREE.Group; pitchG: THREE.Group; muzzle: THREE.Vector3; yaw: number; pitch: number }
 
-/** Turret look: draws the yaw part (housing) and the pitch part (gun) into the kit; returns the gun's pivot and muzzle. */
-type GunLook = (k: Kit, housing: (g: THREE.BufferGeometry) => void, color: number) => { pivot: V3; muzzle: V3 };
-
-/** Light machine gun on a post: cradle, receiver, barrel, ammo can and a small shield (the technical's). */
-const lightGun: GunLook = (k, housing) => {
-  k.box([0.22, 0.12, 0.3], [0, -0.06, 0], PAL.dark);
-  housing(k.build());
-  k.box([0.16, 0.2, 0.75], [0, 0.03, 0.05], PAL.dark);
-  k.cyl(0.035, 0.9, [0, 0.05, 0.85], PAL.dark, [Math.PI / 2, 0, 0]);
-  k.cyl(0.06, 0.15, [0, 0.05, 1.25], PAL.steel, [Math.PI / 2, 0, 0]);
-  k.box([0.18, 0.18, 0.25], [0.17, -0.02, 0.05], PAL.teal);
-  k.box([0.6, 0.38, 0.05], [0, 0.1, 0.38], PAL.steel, [-0.1, 0, 0]);
-  k.box([0.05, 0.12, 0.3], [0, -0.12, -0.35], PAL.dark);
-  return { pivot: [0, 0.06, 0], muzzle: [0, 0.05, 1.33] };
-};
-
-/** Armoured housing on a ring, twin heavy barrels through a mantlet (the gun truck's). */
-const twinHeavy: GunLook = (k, housing, color) => {
-  k.box([1.1, 0.5, 1.0], [0, 0.25, -0.1], PAL.steel);
-  k.box([1.2, 0.08, 1.1], [0, 0.53, -0.1], color, [0.05, 0, 0]);
-  for (const s of [1, -1]) k.box([0.08, 0.45, 0.9], [s * 0.6, 0.25, -0.1], PAL.dark, [0, 0, s * 0.2]);
-  k.box([0.3, 0.3, 0.4], [0, 0.4, -0.75], PAL.hazard);
-  housing(k.build());
-  k.box([0.7, 0.36, 0.3], [0, 0, 0.05], PAL.dark);
-  for (const s of [1, -1]) {
-    k.cyl(0.07, 1.7, [s * 0.17, 0, 1.0], PAL.dark, [Math.PI / 2, 0, 0]);
-    k.cyl(0.1, 0.3, [s * 0.17, 0, 1.75], PAL.steel, [Math.PI / 2, 0, 0]);
-  }
-  return { pivot: [0, 0.32, 0.35], muzzle: [0, 0, 1.9] };
-};
-
-/** Open shield box on a ring, one long autocannon with a muzzle brake and a drum (the six-wheeler's). */
-const autocannon: GunLook = (k, housing, color) => {
-  k.cyl(0.75, 0.2, [0, 0.1, 0], PAL.dark, [0, 0, 0], 10);
-  k.box([1.3, 0.75, 0.12], [0, 0.55, 0.55], color, [-0.15, 0, 0]);
-  for (const s of [1, -1]) k.box([0.1, 0.6, 1.0], [s * 0.66, 0.45, 0.05], PAL.steel, [0, s * 0.15, 0]);
-  k.box([0.5, 0.06, 0.06], [0.3, 0.9, 0.57], PAL.hazard, [-0.15, 0, 0]);
-  housing(k.build());
-  k.box([0.42, 0.4, 1.0], [0, 0, -0.05], PAL.dark);
-  k.cyl(0.2, 0.32, [0.32, -0.05, -0.15], PAL.olive, [0, 0, Math.PI / 2], 10);
-  k.cyl(0.075, 2.3, [0, 0.03, 1.55], PAL.dark, [Math.PI / 2, 0, 0]);
-  k.cyl(0.12, 0.12, [0, 0.03, 0.65], PAL.steel, [Math.PI / 2, 0, 0]);
-  k.box([0.24, 0.16, 0.28], [0, 0.03, 2.75], PAL.steel);
-  return { pivot: [0, 0.5, 0.05], muzzle: [0, 0.03, 2.9] };
-};
-
-/** The tank's turret: a welded box with sloped cheeks, a mantlet and a long cannon. */
-const tankGun: GunLook = (k, housing, color) => {
-  k.box([2.1, 0.75, 2.4], [0, 0.38, -0.25], color);
-  for (const s of [1, -1]) k.box([0.12, 0.7, 2.3], [s * 1.08, 0.36, -0.25], PAL.steel, [0, 0, s * -0.3]);
-  k.box([1.8, 0.12, 2.0], [0, 0.8, -0.3], PAL.rust, [0.04, 0, 0]);
-  k.box([1.5, 0.55, 0.9], [0, 0.4, -1.8], PAL.dark); // bustle
-  k.cyl(0.32, 0.18, [0.5, 0.92, -0.6], PAL.steel, [0, 0, 0], 8); // hatch
-  k.box([0.9, 0.08, 0.6], [-0.5, 0.86, 0.2], PAL.hazard);
-  for (let i = 0; i < 3; i++) k.box([0.45, 0.3, 0.3], [-0.55 + i * 0.12, 0.5, -2.35 + (i % 2) * 0.05], PAL.olive); // stowage
-  k.bar([0.6, 0.95, -0.4], [0.6, 1.6, -0.4], 0.03, PAL.dark); // antenna
-  housing(k.build());
-  k.box([0.9, 0.6, 0.5], [0, 0, 0.15], PAL.steel);
-  k.cyl(0.13, 4.2, [0, 0, 2.4], PAL.dark, [Math.PI / 2, 0, 0], 10, 0.11);
-  k.cyl(0.17, 0.4, [0, 0, 1.0], PAL.olive, [Math.PI / 2, 0, 0], 10); // fume extractor
-  k.box([0.38, 0.26, 0.4], [0, 0, 4.5], PAL.steel); // muzzle brake
-  return { pivot: [0, 0.4, 0.95], muzzle: [0, 0, 4.75] };
-};
-
-/**
- * A tank turret salvaged off a wreck for the turret truck (Keith 2026-10-29: bandits at most put "a tank turret on a
- * truck"): the old army paint under rust, mismatched welded patches, a tarp lashed over the bustle, a chain and a
- * shortened barrel with a home-made muzzle brake.
- */
-const salvagedTurret: GunLook = (k, housing) => {
-  k.box([1.8, 0.7, 2.0], [0, 0.35, -0.2], PAL.olive);
-  for (const s of [1, -1]) k.box([0.1, 0.62, 1.9], [s * 0.93, 0.33, -0.2], PAL.steel, [0, 0, s * -0.3]);
-  // Patches: plates welded over holes, in whatever colour they came in.
-  k.box([0.7, 0.05, 0.6], [0.4, 0.72, 0.1], PAL.rust, [0.06, 0.2, 0]);
-  k.box([0.5, 0.45, 0.06], [-0.6, 0.35, 0.82], PAL.paint, [0.25, 0.1, 0]);
-  k.box([0.06, 0.4, 0.55], [0.98, 0.35, -0.7], PAL.sand, [0, 0, -0.3]);
-  k.box([1.3, 0.5, 0.8], [0, 0.35, -1.55], PAL.dark); // bustle
-  k.box([1.4, 0.18, 0.9], [0, 0.66, -1.55], PAL.sand, [0.08, 0, 0.04]); // tarp lashed over it
-  for (const s of [1, -1]) k.bar([s * 0.68, 0.75, -1.15], [s * 0.66, 0.1, -1.2], 0.02, PAL.dark); // lashings
-  k.cyl(0.28, 0.16, [0.45, 0.78, -0.5], PAL.steel, [0, 0, 0], 8); // hatch, propped open
-  k.box([0.5, 0.05, 0.5], [0.45, 1.0, -0.82], PAL.steel, [1.2, 0, 0]);
-  k.box([0.7, 0.08, 0.5], [-0.45, 0.74, 0.0], PAL.hazard); // a stencil square
-  k.bar([-0.6, 0.72, -0.9], [-0.6, 1.5, -0.95], 0.025, PAL.dark); // a whip antenna
-  housing(k.build());
-  k.box([0.8, 0.5, 0.45], [0, 0, 0.15], PAL.steel);
-  k.cyl(0.12, 3.0, [0, 0, 1.8], PAL.dark, [Math.PI / 2, 0, 0], 10, 0.1);
-  k.cyl(0.16, 0.3, [0, 0, 0.75], PAL.rust, [Math.PI / 2, 0, 0], 8); // a sleeve clamp
-  k.box([0.42, 0.3, 0.36], [0, 0, 3.35], PAL.rust); // the welded-on muzzle brake
-  for (const s of [1, -1]) k.box([0.06, 0.2, 0.3], [s * 0.24, 0, 3.35], PAL.dark);
-  return { pivot: [0, 0.4, 0.85], muzzle: [0, 0, 3.55] };
-};
-
 const tmpV = new THREE.Vector3(), tmpU = new THREE.Vector3(), invQ = new THREE.Quaternion();
 /** The party bus's lights (cosmetic): bulbs drawn unlit in their own colours, cycled each frame. */
 const GLOW_BASE = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -206,13 +116,18 @@ export class CarBody {
     this.tracked = v.tracked > 0.5;
     const R = v.wheelRadius, H = v.rideHeight;
     this.hubY = R - H;
-    const k = new Kit();
-    if (kind === "warRig") this.buildWarRig(k, color);
-    else if (kind === "tank") this.buildTank(k, color);
-    else if (kind === "partyBus") this.buildBus(k);
-    else this.buildTruck(k, color);
-    this.chassis = mesh(k.build(), this.root);
-    this.buildWheels(k);
+    const rig = rigBody(kind, color, v);
+    if (rig) {
+      for (const t of rig.turrets) this.addTurret(t.at, t.gun, color);
+      if (kind === "partyBus") this.addBulbs();
+      this.addLamps(...rig.lamps);
+      this.chassis = mesh(rig.geometry, this.root);
+    } else {
+      const k = new Kit();
+      this.buildTruck(k, color);
+      this.chassis = mesh(k.build(), this.root);
+    }
+    this.buildWheels();
     // The kind's model in the boxes' place once it loads (src/vehicles/carModels.ts), while the sliders it was built to
     // stand at the kind's defaults: the boxes follow the sliders, a model can't.
     const std = carValues(kind);
@@ -318,7 +233,7 @@ export class CarBody {
       }
       for (let i = 0; i < 4; i++) k.box([0.04, cabH * 0.32, 0.04], [-w * 0.3 + i * w * 0.2, deck + cabH * 0.62, cabZ + cabLen / 2 + 0.1], PAL.rust, [-0.3, 0, 0]);
       k.cyl(R * 0.85, 0.28, [w / 2 + 0.12, deck + 0.4, cabZ], PAL.tyre, [0, 0, Math.PI / 2], 10);
-      this.addTurret([0, cribTop + 0.1, tz], salvagedTurret, color);
+      this.addTurret([0, cribTop + 0.1, tz], "salvaged", color);
       return;
     }
 
@@ -347,201 +262,26 @@ export class CarBody {
     if (big) {
       if (six) k.cyl(0.55, 0.5, [0, deck + 0.35, tz], PAL.dark, [0, 0, 0], 10); // pedestal: the long gun clears the cab
       k.cyl(0.8, 0.3, [0, deck + (six ? 0.65 : 0.25), tz], PAL.dark, [0, 0, 0], 12);
-      this.addTurret([0, deck + (six ? 0.8 : 0.45), tz], six ? autocannon : twinHeavy, color);
+      this.addTurret([0, deck + (six ? 0.8 : 0.45), tz], six ? "auto" : "twin", color);
     } else {
       k.cyl(0.07, 0.95, [0, deck + 0.5, tz], PAL.dark);
       k.cyl(0.25, 0.1, [0, deck + 0.12, tz], PAL.steel);
-      this.addTurret([0, deck + 1.0, tz], lightGun, color);
+      this.addTurret([0, deck + 1.0, tz], "light", color);
     }
   }
 
-  /** The war rig: a cab-over hauler with a ram plate and bull bar, a fuel tank on the back, two gunners. */
-  private buildWarRig(k: Kit, color: number) {
-    const v = this.v, T = v.track, R = v.wheelRadius, hubY = this.hubY;
-    const axles = carAxles(v), zF = axles[0].z, zR = axles[axles.length - 1].z;
-    const base = hubY + R * 0.5, w = T * 0.98;
-    const front = zF + 1.5, back = zR - 1.4, len = front - back;
-    // Chassis rails and a low deck the length of the truck.
-    k.box([T * 0.5, 0.3, len + 0.2], [0, base, (front + back) / 2], PAL.dark);
-    for (const s of [1, -1]) k.box([0.12, 0.35, len - 0.4], [s * T * 0.3, base + 0.25, (front + back) / 2], PAL.steel);
-    // Fenders over every wheel, deep and dark.
-    for (const a of axles) for (const s of [1, -1]) {
-      k.box([R * 1.05, 0.08, R * 2.3], [s * (T / 2 + 0.02), hubY + R + 0.16, a.z], PAL.dark, [0, 0, s * 0.3]);
-    }
-    // Side steps and fuel tanks between the axle groups, spikes along the sides.
-    const midF = axles[1].z - R - 0.25, midR = axles[2].z + R + 0.25, midZ = (midF + midR) / 2, midLen = midF - midR;
-    for (const s of [1, -1]) {
-      k.cyl(0.32, midLen * 0.8, [s * (w / 2 - 0.15), base + 0.15, midZ], PAL.steel, [Math.PI / 2, 0, 0], 10);
-      for (let i = 0; i < 4; i++) k.cyl(0.08, 0.55, [s * (w / 2 + 0.25), base + 0.15, midR + 0.3 + (i * (midLen - 0.6)) / 3], PAL.bone, [0, 0, s * -Math.PI / 2], 5, 0.005);
-    }
-
-    // Cab over the front axles: tall, flat-fronted, slit windows behind mesh, armour plates on the doors.
-    const deck = base + 0.45, cabLen = 2.3, cabH = 1.75, cabZ = front - 0.25 - cabLen / 2;
-    k.box([w * 0.95, cabH, cabLen], [0, deck + cabH / 2, cabZ], color);
-    k.box([w * 0.97, 0.12, cabLen + 0.15], [0, deck + cabH + 0.06, cabZ], PAL.rust);
-    k.box([w * 0.8, 0.28, 0.06], [0, deck + cabH * 0.72, cabZ + cabLen / 2 + 0.02], PAL.glass);
-    for (let i = 0; i < 5; i++) k.box([0.05, 0.36, 0.05], [-w * 0.36 + (i * w * 0.72) / 4, deck + cabH * 0.72, cabZ + cabLen / 2 + 0.06], PAL.dark);
-    for (const s of [1, -1]) {
-      k.box([0.06, 0.22, cabLen * 0.45], [s * (w * 0.475 + 0.01), deck + cabH * 0.74, cabZ + 0.3], PAL.glass);
-      k.box([0.08, cabH * 0.5, cabLen * 0.8], [s * (w * 0.475 + 0.04), deck + cabH * 0.3, cabZ], PAL.steel, [0, 0, s * 0.06]);
-    }
-    k.box([w * 0.95, 0.06, 0.06], [0, deck + cabH * 0.5, cabZ + cabLen / 2 + 0.03], PAL.hazard);
-    // Grille, bull bar and the wedge ram plate, low and out front.
-    k.box([w * 0.85, 0.7, 0.1], [0, deck + 0.2, front - 0.22], PAL.dark);
-    this.addLamps(w * 0.36, deck + 0.42, front - 0.14, w * 0.45, base + 0.35, back - 0.02);
-    for (const s of [1, -1]) k.bar([s * w * 0.48, base + 0.1, front], [s * w * 0.3, deck + 1.0, front - 0.1], 0.07, PAL.steel);
-    k.bar([w * 0.45, deck + 0.85, front - 0.05], [-w * 0.45, deck + 0.85, front - 0.05], 0.07, PAL.steel);
-    k.box([w * 1.15, 0.9, 0.14], [0, base + 0.1, front + 0.35], PAL.rust, [0.55, 0, 0]);
-    for (let i = 0; i < 5; i++) k.box([0.1, 0.5, 0.3], [-w * 0.48 + (i * w * 0.96) / 4, base + 0.25, front + 0.3], PAL.steel, [0.55, 0, 0]);
-    // Twin exhaust stacks behind the cab.
-    for (const s of [1, -1]) k.cyl(0.11, cabH + 1.3, [s * w * 0.4, deck + (cabH + 1.3) / 2, cabZ - cabLen / 2 - 0.2], PAL.dark, [0, 0, 0], 8);
-    // Cab roof: a sandbagged gunner's ring (turret 0).
-    k.cyl(0.6, 0.25, [0, deck + cabH + 0.2, cabZ - 0.2], PAL.dark, [0, 0, 0], 10);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.4;
-      k.box([0.4, 0.2, 0.26], [Math.sin(a) * 0.85, deck + cabH + 0.2, cabZ - 0.2 + Math.cos(a) * 0.85], PAL.sand, [0, a, 0]);
-    }
-    this.addTurret([0, deck + cabH + 0.32, cabZ - 0.2], twinHeavy, color);
-
-    // The tank on the back: a long cylinder on cradles, armour bands, a catwalk and a ladder, the rear gun deck.
-    const tankF = cabZ - cabLen / 2 - 0.5, tankB = back + 1.7, tankL = tankF - tankB, tankZ = (tankF + tankB) / 2;
-    const tankR = 0.95, tankY = deck + tankR + 0.15;
-    k.cyl(tankR, tankL, [0, tankY, tankZ], PAL.steel, [Math.PI / 2, 0, 0], 12);
-    k.cyl(tankR * 0.92, 0.1, [0, tankY, tankF + 0.03], PAL.dark, [Math.PI / 2, 0, 0], 12);
-    for (let i = 0; i < 4; i++) k.cyl(tankR + 0.04, 0.16, [0, tankY, tankB + 0.3 + (i * (tankL - 0.6)) / 3], i % 2 ? PAL.rust : color, [Math.PI / 2, 0, 0], 12);
-    for (const z of [tankF - 0.5, tankB + 0.5]) k.box([w * 0.9, 0.3, 0.3], [0, deck + 0.1, z], PAL.dark);
-    k.box([0.55, 0.06, tankL * 0.9], [0, tankY + tankR + 0.03, tankZ], PAL.dark);
-    k.box([w * 0.3, 0.06, tankL * 0.3], [0, tankY + tankR + 0.06, tankZ + tankL * 0.2], PAL.hazard);
-    // Rear gun deck over the back axles: a raised platform, railing, a harpoon-style heavy gun (turret 1).
-    // Raised so the gun clears the tank when it swings forward.
-    const gunZ = back + 0.9, gunDeck = tankY + tankR - 0.2;
-    k.box([w, 0.15, 1.7], [0, gunDeck, gunZ], PAL.dark);
-    for (const s of [1, -1]) {
-      k.box([0.12, gunDeck - deck, 1.6], [s * w * 0.42, (gunDeck + deck) / 2, gunZ], PAL.steel);
-      k.bar([s * w * 0.48, gunDeck, back + 0.1], [s * w * 0.48, gunDeck + 0.75, back + 0.1], 0.04, PAL.steel);
-      k.bar([s * w * 0.48, gunDeck + 0.75, back + 0.1], [s * w * 0.48, gunDeck + 0.75, gunZ + 0.8], 0.04, PAL.steel);
-    }
-    k.bar([w * 0.48, gunDeck + 0.75, back + 0.1], [-w * 0.48, gunDeck + 0.75, back + 0.1], 0.04, PAL.steel);
-    k.box([w, 0.5, 0.12], [0, base + 0.2, back + 0.05], PAL.rust);
-    for (const s of [1, -1]) k.box([0.25, 0.12, 0.06], [s * w * 0.35, base + 0.3, back - 0.02], 0xb02818);
-    k.cyl(0.55, 0.2, [0, gunDeck + 0.15, gunZ], PAL.dark, [0, 0, 0], 10);
-    this.addTurret([0, gunDeck + 0.25, gunZ], autocannon, color);
-  }
-
-  /** The tank: a welded hull between two track runs, sponsons, junk armour, a big turret. */
-  private buildTank(k: Kit, color: number) {
-    const v = this.v, T = v.track, R = v.wheelRadius, hubY = this.hubY;
-    const axles = carAxles(v), zF = axles[0].z, zR = axles[axles.length - 1].z;
-    const trackW = 0.6, front = zF + 1.0, back = zR - 0.8, len = front - back;
-    const belly = hubY + 0.05, hullH = 1.0, top = belly + hullH, mid = (front + back) / 2;
-    const hw = T - trackW - 0.1; // hull width between the tracks
-    // Hull and the sloped glacis and rear plate.
-    k.box([hw, hullH, len - 1.0], [0, belly + hullH / 2, mid - 0.2], color);
-    k.box([hw, 0.12, 1.6], [0, top - 0.32, front - 0.65], PAL.steel, [-0.5, 0, 0]);
-    k.box([hw, 0.6, 0.12], [0, belly + 0.3, front - 0.35], PAL.dark, [0.8, 0, 0]);
-    k.box([hw, 0.9, 0.12], [0, belly + 0.5, back + 0.25], PAL.steel, [-0.3, 0, 0]);
-    // Deck over hull and tracks, with engine grilles and junk.
-    k.box([T + trackW - 0.05, 0.1, len - 0.9], [0, top, mid - 0.3], PAL.rust);
-    for (let i = 0; i < 4; i++) k.box([hw * 0.7, 0.04, 0.12], [0, top + 0.07, back + 0.5 + i * 0.25], PAL.dark);
-    for (const s of [1, -1]) {
-      const x = s * (T / 2);
-      // Track runs: the top run, sloped runs down to the idler at the front and the sprocket at the back.
-      k.box([trackW, 0.1, zF - zR + 0.2], [x, hubY + R + 0.06, (zF + zR) / 2], PAL.tyre);
-      k.bar([x, hubY + R + 0.06, zF + 0.1], [x, hubY + 0.2, front - 0.25], 0.06, PAL.tyre);
-      k.bar([x, hubY + R + 0.06, zR - 0.1], [x, hubY + 0.15, back + 0.2], 0.06, PAL.tyre);
-      k.cyl(0.32, trackW, [x, hubY + 0.2, front - 0.3], PAL.dark, [0, 0, Math.PI / 2], 10);
-      k.cyl(0.36, trackW, [x, hubY + 0.15, back + 0.3], PAL.steel, [0, 0, Math.PI / 2], 8);
-      // Side skirts: mismatched welded plates hanging over the upper track run.
-      const plates = 4;
-      for (let i = 0; i < plates; i++) {
-        const pl = (len - 1.2) / plates, pz = back + 0.6 + pl * (i + 0.5);
-        const c = [PAL.steel, color, PAL.olive, PAL.rust][(i + (s > 0 ? 0 : 2)) % 4];
-        k.box([0.08, 0.55 + (i % 2) * 0.12, pl * 0.98], [s * (T / 2 + trackW / 2 + 0.05), hubY + R + 0.05, pz], c, [(i % 2 ? 0.03 : -0.02), 0, s * 0.08]);
-      }
-      // Spare track links, a jerrycan and a tow cable on the sides of the hull top.
-      k.box([0.45, 0.08, 0.9], [s * hw * 0.32, top + 0.08, front - 1.3], PAL.tyre, [-0.5, 0, 0]);
-      k.box([0.2, 0.35, 0.28], [s * (hw / 2 - 0.15), top + 0.22, back + 0.3], s > 0 ? PAL.olive : PAL.rust);
-    }
-    // Headlights with guards and a dozer-ish plough on the front.
-    for (const s of [1, -1]) k.cyl(0.1, 0.12, [s * hw * 0.38, top + 0.05, front - 0.1], PAL.bone, [Math.PI / 2, 0, 0], 6);
-    this.addLamps(hw * 0.38, top + 0.05, front - 0.04, hw * 0.4, top - 0.1, back - 0.02);
-    k.box([T + 0.2, 0.55, 0.1], [0, hubY + 0.2, front + 0.25], PAL.steel, [0.55, 0, 0]);
-    for (const s of [1, -1]) k.bar([s * T * 0.42, hubY + 0.2, front + 0.2], [s * T * 0.3, belly + 0.4, front - 0.4], 0.06, PAL.dark);
-    // Turret ring, then the turret (slow to turn: the war band sets its turn rate).
-    const tz = mid + 0.15;
-    k.cyl(1.0, 0.2, [0, top + 0.12, tz], PAL.dark, [0, 0, 0], 12);
-    this.addTurret([0, top + 0.2, tz], tankGun, color);
-  }
-
-  /**
-   * The party bus (Keith 2026-10-29): an old coach, faded teal under rust and sprayed colour, windows half boarded
-   * with plate, a ram and spikes up front, loudspeaker stacks and junk on a roof rack, the back door hanging open
-   * (the bandits pile out there), and strings of coloured bulbs along the roof and a disco ball (`glow`, cycled).
-   */
-  private buildBus(k: Kit) {
-    const v = this.v, T = v.track, R = v.wheelRadius, hubY = this.hubY;
-    const axles = carAxles(v), zF = axles[0].z, zR = axles[axles.length - 1].z;
-    const base = hubY + R * 0.4, w = T * 1.02;
-    const front = zF + 1.6, back = zR - 1.9, len = front - back, mid = (front + back) / 2;
-    const floor = base + 0.25, H = 2.3, roof = floor + H;
-    const teal = 0x4d8a84;
-    k.box([T * 0.5, 0.25, len - 0.4], [0, base, mid], PAL.dark);
-    k.box([w, H, len], [0, floor + H / 2, mid], teal);
-    k.box([w + 0.04, 0.12, len + 0.04], [0, roof + 0.02, mid], PAL.bone, [0.01, 0, 0]);
-    // A rust band low down and a sprayed stripe, a few patches of other paint.
-    for (const s of [1, -1]) {
-      const x = s * (w / 2 + 0.01);
-      k.box([0.04, 0.35, len * 0.98], [x, floor + 0.2, mid], PAL.rust);
-      k.box([0.04, 0.16, len * 0.9], [x, floor + 0.75, mid], PAL.paint);
-      k.box([0.05, 0.7, 1.1], [x, floor + 0.6, mid + s * 1.4], PAL.hazard, [0.2 * s, 0, 0]);
-      k.box([0.05, 0.9, 0.9], [x, floor + 0.9, back + 1.3], 0xb02a6a, [0, 0, 0]);
-      // Windows down the side, every third one plated over.
-      const n = Math.floor((len - 2.6) / 1.15);
-      for (let i = 0; i < n; i++) {
-        const z = back + 1.3 + i * 1.15 + 0.55;
-        k.box([0.05, 0.75, 0.95], [x + s * 0.01, floor + 1.55, z], (i + (s > 0 ? 0 : 1)) % 3 === 0 ? PAL.steel : PAL.glass, [0, 0, 0]);
-      }
-      // Wheel arches.
-      for (const a of axles) k.box([0.08, 0.2, R * 2.5], [s * (w / 2 + 0.03), hubY + R + 0.12, a.z], PAL.dark);
-    }
-    // Front: a big windscreen with a rebar grille, the destination board, lamps, a ram plate with spikes.
-    k.box([w * 0.9, 1.0, 0.06], [0, floor + 1.45, front + 0.01], PAL.glass, [-0.08, 0, 0]);
-    for (let i = 0; i < 5; i++) k.box([0.05, 1.0, 0.05], [-w * 0.36 + i * w * 0.18, floor + 1.45, front + 0.06], PAL.rust, [-0.08, 0, 0]);
-    k.box([w * 0.7, 0.28, 0.06], [0, roof - 0.25, front + 0.02], PAL.dark);
-    k.box([w * 0.5, 0.12, 0.07], [0, roof - 0.25, front + 0.04], PAL.hazard);
-    k.box([w * 1.1, 0.6, 0.14], [0, base + 0.15, front + 0.3], PAL.steel, [0.45, 0, 0]);
-    for (let i = 0; i < 6; i++) k.cyl(0.07, 0.6, [-w * 0.5 + (i * w) / 5, base + 0.3, front + 0.55], PAL.bone, [Math.PI / 2, 0, 0], 5, 0.005);
-    // Back: the door hanging open on one hinge, a ladder to the roof, tail lights.
-    k.box([w * 0.95, H * 0.5, 0.06], [0, floor + H * 0.75, back - 0.01], PAL.glass);
-    k.box([0.9, 1.9, 0.06], [w * 0.5 + 0.35, floor + 0.95, back - 0.3], teal, [0, -1.1, 0.05]);
-    for (const s of [1, -1]) k.box([0.25, 0.14, 0.06], [s * w * 0.38, floor + 0.35, back - 0.03], 0xb02818);
-    for (let i = 0; i < 6; i++) k.box([0.5, 0.04, 0.06], [-w * 0.3, floor + 0.3 + i * 0.35, back - 0.08], PAL.steel);
-    // Roof rack: rails, loudspeaker stacks, tyres, crates and a jerrycan or two.
-    for (const s of [1, -1]) k.box([0.05, 0.05, len * 0.8], [s * w * 0.42, roof + 0.3, mid], PAL.steel);
-    for (let i = 0; i < 4; i++) k.box([w * 0.88, 0.05, 0.05], [0, roof + 0.3, back + 1 + i * (len - 2) / 3], PAL.steel);
-    for (const s of [1, -1]) for (const z of [front - 1.1, back + 1.2]) {
-      k.box([0.6, 0.85, 0.5], [s * w * 0.28, roof + 0.5, z], PAL.dark, [0, s > 0 ? 0 : Math.PI, 0]);
-      k.cyl(0.2, 0.06, [s * w * 0.28, roof + 0.62, z + (z > mid ? 0.26 : -0.26)], PAL.steel, [Math.PI / 2, 0, 0], 10);
-      k.cyl(0.1, 0.06, [s * w * 0.28, roof + 0.3, z + (z > mid ? 0.26 : -0.26)], PAL.steel, [Math.PI / 2, 0, 0], 8);
-    }
-    k.cyl(R * 0.85, 0.3, [0.4, roof + 0.25, mid - 1], PAL.tyre, [0, 0, 0], 10);
-    k.cyl(R * 0.85, 0.3, [0.4, roof + 0.55, mid - 1.1], PAL.tyre, [0, 0, 0], 10);
-    k.box([0.8, 0.5, 0.6], [-0.5, roof + 0.3, mid + 0.5], PAL.olive);
-    k.box([0.25, 0.4, 0.35], [-0.6, roof + 0.25, mid - 0.6], PAL.rust);
-    // Exhaust stacks up the back corners.
-    for (const s of [1, -1]) k.cyl(0.09, H + 0.8, [s * (w / 2 - 0.15), floor + (H + 0.8) / 2, back + 0.15], PAL.dark, [0, 0, 0], 8);
-    // Lights: bulbs along both roof edges and round the windscreen, a disco ball on a pole.
+  /** The party bus's lights (Keith 2026-10-29): bulbs along both roof edges and over the windscreen, a disco ball on its
+   * pole (`glow`, cycled by flashLights). */
+  private addBulbs() {
+    const { w, front, back, mid, roof } = busFrame(this.v);
     const g = new Kit(), cols = [0xff3a6e, 0x3aff9a, 0xffd23a, 0x4ab8ff];
     let c = 0;
-    for (const s of [1, -1]) for (let z = back + 0.3; z < front - 0.2; z += 0.55) g.box([0.12, 0.12, 0.12], [s * (w / 2 + 0.03), roof + 0.06, z], cols[c++ % 4]);
-    for (let x = -w * 0.45; x <= w * 0.45; x += 0.4) g.box([0.12, 0.12, 0.12], [x, roof - 0.05, front + 0.05], cols[c++ % 4]);
-    g.cyl(0.32, 0.6, [0, roof + 1.3, mid + 1], 0xe8e8f0, [0, 0, 0], 8);
-    g.box([0.05, 0.05, 0.05], [0, roof + 0.7, mid + 1], 0xe8e8f0);
-    k.bar([0, roof + 0.05, mid + 1], [0, roof + 1.0, mid + 1], 0.04, PAL.steel);
+    for (const s of [1, -1]) for (let z = back + 0.3; z < front - 0.4; z += 0.55) g.box([0.12, 0.12, 0.12], [s * (w * 0.45 + 0.03), roof - 0.1, z], cols[c++ % 4]);
+    for (let x = -w * 0.36; x <= w * 0.37; x += 0.36) g.box([0.12, 0.12, 0.12], [x, roof + 0.02, front - 0.2], cols[c++ % 4]);
+    g.ball(0.34, [0, roof + 1.25, mid + 1], 0xe8e8f0);
     this.glowMat = GLOW_BASE.clone();
     this.glow = new THREE.Mesh(g.build(), this.glowMat);
     this.root.add(this.glow);
-    this.addLamps(w * 0.38, floor + 0.35, front + 0.05, w * 0.38, floor + 0.35, back - 0.03);
   }
 
   private glow: THREE.Mesh | null = null;
@@ -563,48 +303,28 @@ export class CarBody {
     }
   }
 
-  /** A turret at `at` on the body: the gun look builds its yaw (housing) and pitch (gun) meshes in its own kit. */
-  private addTurret(at: V3, look: GunLook, color: number) {
-    const k = new Kit();
-    const yawG = new THREE.Group(), pitchG = new THREE.Group();
+  /** A turret at `at` on the body: its housing turns, its gun turns and pitches (src/vehicles/rigs/rigGuns.ts). */
+  private addTurret(at: V3, kind: GunKind, color: number) {
+    const g = rigGun(kind, color), yawG = new THREE.Group(), pitchG = new THREE.Group();
     yawG.position.set(...at);
     this.root.add(yawG);
     yawG.add(pitchG);
-    const { pivot, muzzle } = look(k, (g) => this.gunMeshes.push(mesh(g, yawG)), color);
-    pitchG.position.set(...pivot);
-    this.gunMeshes.push(mesh(k.build(), pitchG));
-    this.turrets.push({ yawG, pitchG, muzzle: new THREE.Vector3(...muzzle), yaw: 0, pitch: 0 });
+    pitchG.position.set(...g.pivot);
+    this.gunMeshes.push(mesh(g.housing, yawG), mesh(g.gun, pitchG));
+    this.turrets.push({ yawG, pitchG, muzzle: new THREE.Vector3(...g.muzzle), yaw: 0, pitch: 0 });
   }
 
-  /** Wheels (or road wheels): tyre, a hub on the outside and a few lugs so the roll reads. */
-  private buildWheels(k: Kit) {
-    const v = this.v, R = v.wheelRadius, T = v.track, kind = this.kind;
-    const tyreW = this.tracked ? 0.5 : kind === "technical" ? 0.36 : kind === "warRig" ? 0.6 : 0.5;
-    const wheelGeo = (side: 1 | -1) => {
-      if (this.tracked) {
-        // Road wheel: a steel disc with a rubber rim, the track's links under it, a hub and two lugs.
-        k.cyl(R, tyreW, [0, 0, 0], PAL.tyre, [0, 0, Math.PI / 2], 12);
-        k.cyl(R * 0.8, tyreW + 0.03, [0, 0, 0], PAL.steel, [0, 0, Math.PI / 2], 10);
-        k.cyl(R * 0.3, tyreW + 0.08, [side * 0.02, 0, 0], PAL.dark, [0, 0, Math.PI / 2], 6);
-        for (let i = 0; i < 2; i++) k.box([0.05, R * 1.2, 0.07], [side * (tyreW / 2 + 0.03), 0, 0], i === 0 ? PAL.hazard : PAL.dark, [(i * Math.PI) / 2, 0, 0]);
-        return k.build();
-      }
-      k.cyl(R, tyreW, [0, 0, 0], PAL.tyre, [0, 0, Math.PI / 2], 12);
-      k.cyl(R * 0.5, tyreW + 0.04, [side * 0.02, 0, 0], PAL.steel, [0, 0, Math.PI / 2], 6);
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2;
-        k.box([0.06, R * 0.9, 0.08], [side * (tyreW / 2 + 0.03), 0, 0], i === 0 ? PAL.hazard : PAL.dark, [a, 0, 0]);
-      }
-      return k.build();
-    };
-    const geoL = wheelGeo(1), geoR = wheelGeo(-1);
+  /** Wheels (or road wheels) on their mounts; a truck's model brings its own (useModel). */
+  private buildWheels() {
+    const v = this.v, T = v.track, kind = this.kind;
+    const width = kind === "technical" ? 0.36 : kind === "warRig" ? 0.6 : 0.5;
     for (const a of carAxles(v)) {
       for (const side of [1, -1] as const) {
         const mount = new THREE.Vector3(side * T / 2, this.hubY, a.z);
         const pivot = new THREE.Group();
         pivot.position.copy(mount);
         this.root.add(pivot);
-        const spin = mesh(side === 1 ? geoL : geoR, pivot);
+        const spin = mesh(rigWheelGeometry(v.wheelRadius, width, side, this.tracked), pivot);
         this.wheels.push({ pivot, spin, mount, side });
       }
     }

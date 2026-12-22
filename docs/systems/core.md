@@ -18,7 +18,7 @@ Renderer and loop (WebGPU, WebGL 2 fallback; new shaders build in the background
 
 ## Topics and selection
 
-The panel opens on topic buttons only (Keith 2026-10-24: too many sliders); a topic shows just its slider groups, All shows everything; Reset and Copy act on the shown topic. Hold V: things under the cursor light up with their name, a click opens their topic (walker lab: legs, hull, each minigun, ammo drums, ground = dunes, sky = light; terrain lab: marker, dunes, light). No firing while V is held
+The convoy lab starts with the panel and controls line folded (T; `tuck` on `tweakPanel`). The panel opens on topic buttons only (Keith 2026-10-24: too many sliders); a topic shows just its slider groups, All shows everything; Reset and Copy act on the shown topic. Hold V: things under the cursor light up with their name, a click opens their topic (walker lab: legs, hull, each minigun, ammo drums, ground = dunes, sky = light; terrain lab: marker, dunes, light). No firing while V is held
 
 - Where: `src/core/tweaks.ts`, `src/core/select.ts`
 - Lab: all
