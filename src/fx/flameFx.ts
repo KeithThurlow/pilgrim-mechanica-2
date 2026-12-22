@@ -10,7 +10,8 @@
 // that runs out of fuel in the air (aimed past the reach) lets go of its arc and rises as a growing fireball that
 // turns to smoke. Smoke only from fire that's burning down.
 import * as THREE from "three/webgpu";
-import { instancedBufferAttribute, uv, smoothstep, float, sin, positionWorld, time } from "three/tsl";
+import { instancedBufferAttribute, uv, smoothstep, float, sin, positionWorld, time, max, mix } from "three/tsl";
+import { phoneLite } from "../core/phoneQuality";
 import { FlameBlobs } from "./flameBlobs";
 import { FlameStreams, type StreamGround } from "./flameStream";
 import { FlameTube } from "./flameTube";
@@ -134,6 +135,18 @@ export class FlameFx {
       // (Cheap: a couple of sines in world space, no per-pixel noise; Keith 2026-11-05 saw the frame rate drop.)
       const pw = positionWorld, frayN = sin(pw.x.mul(2.3).add(time.mul(0.7))).mul(sin(pw.z.mul(2.1).sub(pw.y.mul(1.7)))).mul(0.3).add(0.85);
       mat.opacityNode = fray ? soft.mul(frayN) : soft;
+      if (!phoneLite) {
+        // Torn edges instead of round discs: tongues and lobes in world space, streaming upward, eat into the sprite from
+        // its rim, so sprites lying over each other read as one body of fire, smoke or mist. Sines, like the smoke's billow.
+        const up = pw.y.sub(time.mul(fray ? 0.7 : 2.6)), a1 = pw.x.mul(3.1).add(pw.z.mul(1.7)), a2 = pw.z.mul(3.4).sub(pw.x.mul(1.3));
+        const lobes = sin(a1.add(sin(up.mul(2.3).add(a2)).mul(1.4))).add(sin(a2.mul(2.1).sub(up.mul(4.1)).add(sin(a1.mul(1.7)).mul(1.2))).mul(0.6)).div(1.6);
+        const body = float(1).sub(r).add(lobes.mul(0.34).mul(smoothstep(0.05, 0.6, r)));
+        const torn = smoothstep(additive ? 0.02 : 0.08, additive ? 0.85 : 0.5, body).mul(smoothstep(0, 0.12, float(1).sub(r))).mul(d.w);
+        mat.opacityNode = fray ? torn.mul(frayN) : torn;
+        // Thin parts burn a deeper shade of their own colour (orange to red, ice to blue), the thick middle brightest.
+        const deep = d.xyz.mul(d.xyz).div(max(max(d.x, max(d.y, d.z)), 1e-3));
+        if (!fray) mat.colorNode = mix(deep, d.xyz, smoothstep(0.15, 0.75, body));
+      }
       if (additive) mat.blending = THREE.AdditiveBlending;
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, FLAME_MAX);
       mesh.count = 0;
