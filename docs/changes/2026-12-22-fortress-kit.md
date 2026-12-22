@@ -3,7 +3,7 @@
 - Containers in the walls and shacks (`fortress.ts`, `poiDraw.ts`), lookout towers with two courses of sandbags (`towersDraw.ts`, one mesh instead of about 24), gates with plates, braces and a hazard band (`gatesDraw.ts`, one mesh instead of about 12), spawner doors, hub fabricators with collars, vents and a stack. Every other POI's plates and boxes take the same material.
 - The sand no longer cuts saw teeth through container walls: the drawn ground leaves the walls' cores out (`DuneField.skin`, `fortressGround.ts`, set by `chunkFill.ts`, `groundWindow.ts` and the sim worker's fine rows). Walking, shooting and AI still read the solid core.
 - Phones: container frames and the rib bump are left out.
-- Checked: `fortress-check` (new: the drawn sand is flat inside every wall), stills of the fortress, hub and POI labs. Not measured: GPU cost on a real card.
+- Checked: `fortress-check` (new: the drawn sand inside every wall is its drift and nothing else), stills of the fortress, hub and POI labs. Not measured: GPU cost on a real card.
 
 ## Decisions
 - Containers' paints are faded (oxide, olive, slate, bone, ochre) instead of the flat red, yellow and black (Claude, after `docs/art-style.md`).
