@@ -12,7 +12,7 @@ The index: read this first, then only the entries you need. How to keep it: rule
 
 **[Core: loop, ECS, worker, tools](docs/systems/core.md)**: ECS core · Lab core · Topics and selection · Report box · Game camera · Sim worker · Checks · Smoke check · Stress lab · Effects budget · Assets
 
-**[World: terrain, light, ground marks](docs/systems/world.md)**: Terrain · Desert light · Ground dents · Craters · Red-hot sand · Dust · GPU particles · Blast waves
+**[World: terrain, light, ground marks](docs/systems/world.md)**: Terrain · Desert light · Picture pass · Ground dents · Craters · Red-hot sand · Dust · GPU particles · Blast waves
 
 **[Your mech: legs, body, models](docs/systems/mech.md)**: Walker · Leg types · Hover legs · Rampart · Mech variants · Upper body · Sensor heads · Part models · Generated parts · Stand-in walker · Unit look · Mech unit · Health, repair kits and abilities · Stagger (poise) · Solid bodies · Trample and rams · Pilot on foot
 
@@ -31,6 +31,7 @@ The index: read this first, then only the entries you need. How to keep it: rule
 One line each: what, who, since when, where the handoff note is. Remove it when it merges for good.
 
 - **Architecture** (Keith 2026-12-22): December review done, what is next and why in `docs/handoff-architecture.md`.
+- **Lighting, effects and fortress look** (Keith 2026-12-22; Claude on `claude/project-thread-h94am2`): `docs/handoff-look.md`.
 - **Model and asset rebuild** (Keith 2026-11-13): plan `docs/asset-pipeline.md`, handoff `docs/handoff-assets.md`.
 - **Fewer objects for three** (Keith 2026-11-07): what's left is small, `docs/handoff-drawcost.md`.
 

@@ -6,6 +6,7 @@ import { ShadowProxies } from "../look/shadowProxies";
 import { FrameHud } from "./hud";
 import { mountTouchPad, touchMode } from "./touch";
 import { phoneLite } from "./phoneQuality";
+import { Finish } from "../look/finish";
 import { asyncShaders, shaderFrameDone } from "./asyncShaders";
 import { skipHiddenMatrices } from "./matrixSkip";
 import { Clock, clockFromUrl } from "./clock";
@@ -78,6 +79,10 @@ export async function createApp(container: HTMLElement): Promise<App> {
   const hud = new FrameHud(container, backend);
   mountTouchPad(container, renderer.domElement);
 
+  // The final picture pass (src/look/finish.ts): never on phones; ?nofinish draws straight to the screen.
+  const finish = phoneLite || params.has("nofinish") || params.has("norender") ? null : new Finish(renderer, scene, camera);
+  const draw = () => { if (finish?.on) finish.render(); else renderer.render(scene, camera); };
+
   const resize = () => {
     const w = container.clientWidth, h = container.clientHeight;
     renderer.setSize(w, h, false);
@@ -148,8 +153,8 @@ export async function createApp(container: HTMLElement): Promise<App> {
     // ?norender: run the ticks without drawing (headless CPU measurements, e.g. the stress lab on a software GPU).
     if (!noRender) { up = trimInstanceUploads(scene);
       // The batches copy world matrices, so they bring them up to date first and the render needn't do it again.
-      if (proxies && renderer.shadowMap.enabled) { proxies.update(scene); scene.matrixWorldAutoUpdate = false; renderer.render(scene, camera); scene.matrixWorldAutoUpdate = true; }
-      else renderer.render(scene, camera);
+      if (proxies && renderer.shadowMap.enabled) { proxies.update(scene); scene.matrixWorldAutoUpdate = false; draw(); scene.matrixWorldAutoUpdate = true; }
+      else draw();
       restoreEmptyPools();
     }
     interp.restore();

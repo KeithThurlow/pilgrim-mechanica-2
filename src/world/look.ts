@@ -17,6 +17,7 @@ import { NightLights, NIGHT_LIGHT_DEFAULTS, NIGHT_LIGHT_PARAMS, NIGHT_LIGHT_GROU
 import { BLAST_WAVE_DEFAULTS, BLAST_WAVE_PARAMS, BLAST_WAVE_GROUPS } from "../fx/blastWaves";
 import { NOVA_DEFAULTS, NOVA_PARAMS, NOVA_GROUPS } from "../fx/nova";
 import { HEAT_DEFAULTS, HEAT_PARAMS, HEAT_GROUPS } from "../fx/groundHeat";
+import { FINISH_DEFAULTS, FINISH_PARAMS, FINISH_GROUP, setFinish } from "../look/finish";
 import { touchMode } from "../core/touch";
 
 export const LOOK_DEFAULTS = {
@@ -32,6 +33,7 @@ export const LOOK_DEFAULTS = {
   haze: 0.5,
   shadowBox: 70,
   shadowSoft: 6,
+  ...FINISH_DEFAULTS,
   ...DAYNIGHT_DEFAULTS,
   ...NIGHT_LIGHT_DEFAULTS,
   ...BLAST_WAVE_DEFAULTS,
@@ -41,7 +43,7 @@ export const LOOK_DEFAULTS = {
 export type LookValues = typeof LOOK_DEFAULTS;
 
 /** The slider groups a lab's Light topic should list. */
-export const LIGHT_GROUPS = ["Look", "Time of day", ...NIGHT_LIGHT_GROUPS, ...BLAST_WAVE_GROUPS, ...NOVA_GROUPS, ...HEAT_GROUPS];
+export const LIGHT_GROUPS = ["Look", FINISH_GROUP, "Time of day", ...NIGHT_LIGHT_GROUPS, ...BLAST_WAVE_GROUPS, ...NOVA_GROUPS, ...HEAT_GROUPS];
 
 export const LOOK_PARAMS: Param[] = [
   { key: "sunAzimuth", label: "Sun direction", min: 0, max: 360, step: 1, group: "Look", tip: "With the day cycle on: the noon sun's direction" },
@@ -54,6 +56,7 @@ export const LOOK_PARAMS: Param[] = [
   { key: "haze", label: "Haze", min: 0, max: 1, step: 0.01, group: "Look", tip: "How close the horizon haze starts" },
   { key: "shadowBox", label: "Shadow area (m)", min: 20, max: 200, step: 5, group: "Look" },
   { key: "shadowSoft", label: "Shadow softness", min: 0, max: 12, step: 0.1, group: "Look", tip: "Blur of the shadow edges (Keith 2026-10-24: the reference video's dune shadows are soft)" },
+  ...FINISH_PARAMS,
   ...DAYNIGHT_PARAMS,
   ...NIGHT_LIGHT_PARAMS,
   ...BLAST_WAVE_PARAMS,
@@ -233,6 +236,8 @@ export class DesertLook {
       const n = new THREE.Color(SUN).multiplyScalar(0.7).add(new THREE.Color(SKY_HORIZON).multiplyScalar(0.3));
       this.tint.setRGB(Math.max(0.08, (k.r + h.r) / n.r), Math.max(0.08, (k.g + h.g) / n.g), Math.max(0.08, (k.b + h.b) / n.b));
     } else this.tint.setRGB(1, 1, 1);
+
+    setFinish(this.renderer, v, this.tint, this.night);
 
     // The key light: the sun (its shadow height clamped) or the moon.
     const kd = sky ? sky.keyDir : null;
