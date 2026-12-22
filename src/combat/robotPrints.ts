@@ -6,7 +6,7 @@ import * as THREE from "three/webgpu";
 import type { Battlefield } from "../game/battlefield";
 import { BIG, type RobotSwarm } from "./robots";
 import { BIG_SPEC } from "./robotLegs";
-import { bucketGeometry } from "./robotShapes";
+import { excavatorFoot } from "./robotModels/excavator";
 import { bakeDiscFoot, footShape, type FootShape } from "../fx/footprint";
 import { bakeFootFromGeometry } from "../fx/footprintMesh";
 
@@ -15,7 +15,7 @@ let bucket: FootShape | null = null, peg: FootShape | null = null, baked = false
 function shapes() {
   if (baked) return;
   baked = true;
-  const g = bucketGeometry();
+  const g = excavatorFoot();
   bucket = footShape("robot-bucket") ?? bakeFootFromGeometry("robot-bucket", g, new THREE.Vector3(), 1);
   g.dispose();
   peg = footShape("robot-peg") ?? bakeDiscFoot("robot-peg", 0.6);
