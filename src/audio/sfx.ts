@@ -46,6 +46,8 @@ const LEVEL: Record<SfxKind, keyof SfxValues> = {
 const PER_KIND = 5, GATE = 0.025;
 
 export class Loop {
+  /** Stopped (on purpose or by the watchdog): an owner still holding it starts a new one instead of bending a dead one. */
+  ended = false;
   constructor(readonly src: AudioBufferSourceNode, readonly gain: GainNode, readonly pan: StereoPannerNode) {}
 }
 
@@ -275,6 +277,7 @@ export class Sfx {
   /** End a loop with a short fade (so it doesn't click); safe to call twice. */
   stopLoop(loop: Loop, fade = 0.06) {
     this.watch.drop(loop);
+    loop.ended = true;
     const t = this.ctx.currentTime;
     try {
       loop.gain.gain.cancelScheduledValues(t);

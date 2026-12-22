@@ -63,7 +63,7 @@ export class FireGuns {
     s.press = pouring ? Math.min(1, s.press + dt / Math.max(0.05, v.flamePressTime)) : 0;
     if (pouring) {
       const cold = isColdGun(s.kind), snd = cold ? "cryoHiss" : "flameRoar", big = s.kind === "inferno" || s.kind === "cryo";
-      if (!s.loop) { s.loop = this.bf.sfx.startSoundLoop(snd, Math.random()); if (!cold) this.bf.sfx.playSound("flameIgnite", igniter ?? this.unit.sim.pelvis, 0.8, big ? 0.8 : 1); }
+      if (!s.loop || s.loop.ended) { s.loop = this.bf.sfx.startSoundLoop(snd, Math.random()); if (!cold) this.bf.sfx.playSound("flameIgnite", igniter ?? this.unit.sim.pelvis, 0.8, big ? 0.8 : 1); }
       if (s.loop) this.bf.sfx.setSoundLoop(s.loop, snd, igniter ?? this.unit.sim.pelvis, big ? 1 : 0.75, big ? 0.85 : 1.05);
       // The stream lights what's round it (Keith 2026-11-05): a light at the middle of the stream and one at its tip,
       // orange for fire, pale blue for a freeze ray (Flame stream › Stream light).

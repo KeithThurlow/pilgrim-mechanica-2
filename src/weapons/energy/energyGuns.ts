@@ -238,7 +238,7 @@ export class EnergyGuns {
     s.charge.k = k;
     set3(s.charge.at, muzzle);
     if (k <= 0.01 && !held) { if (s.loop) { this.bf.sfx.stopLoop(s.loop); s.loop = null; } return; }
-    if (!s.loop) s.loop = this.bf.sfx.startSoundLoop("arcWhine", Math.random());
+    if (!s.loop || s.loop.ended) s.loop = this.bf.sfx.startSoundLoop("arcWhine", Math.random());
     const full = held && k >= 0.999;
     const pitch = full ? 1 + 0.025 * Math.sin(performance.now() * 0.05) : 0.3 + 0.7 * Math.pow(k, 0.7);
     const vol = (held ? 0.35 + 0.65 * k : 0.8 * k) * v.arcWhineLevel;
@@ -359,7 +359,7 @@ export class EnergyGuns {
       if (Math.random() < dt * 10) bf.dust.smoke(at.x, at.y + 0.1, at.z, (Math.random() - 0.5) * 0.5, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5, 0.25, 0.8, 0.45, 0.85);
     }
     // Its hum: a loop while it burns.
-    if (!s.loop) s.loop = bf.sfx.startSoundLoop("beamHum", Math.random());
+    if (!s.loop || s.loop.ended) s.loop = bf.sfx.startSoundLoop("beamHum", Math.random());
     if (s.loop) bf.sfx.setSoundLoop(s.loop, "beamHum", muzzle, 0.7, s.beam.hit ? 1.08 : 1);
     this.unit.upper.guns[s === this.sides[0] ? 0 : 1].kick = 0.015;
   }
@@ -693,7 +693,7 @@ export class EnergyGuns {
     } else { s.scorchAt = null; if (tr.steel && Math.random() < dt * 30) bf.gunFx.sparksAt(end, this.n.copy(d).negate(), 6, 11); }
     this.shakeT -= dt;
     if (this.shakeT <= 0) { this.shakeT = 0.1; this.onShake?.(v.sunderShake); }
-    if (!s.loop) s.loop = bf.sfx.startSoundLoop("sunderHum", Math.random());
+    if (!s.loop || s.loop.ended) s.loop = bf.sfx.startSoundLoop("sunderHum", Math.random());
     if (s.loop) bf.sfx.setSoundLoop(s.loop, "sunderHum", muzzle, 1, 0.95 + 0.1 * s.sim.left);
     u.upper.guns[gi].kick = 0.03;
     u.upper.shake = Math.min(0.05, u.upper.shake + 0.2 * dt);
