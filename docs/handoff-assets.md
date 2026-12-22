@@ -31,7 +31,7 @@ Plan, review and order: `docs/asset-pipeline.md`. Branch `claude/project-thread-
   (the bus's bulbs are the body's own `glow`, keep them). Turrets are still code.
 
 - Enemy models (2026-12-22, the model review): built in code, not Blender (`docs/systems/enemies.md`, Enemy models).
-  Robots PR 399, excavator PR 400, crusher PR 402, strider PR 404, attack drone and dead robots PR 406, war rig, tank, bus and turrets (`src/vehicles/rigs/`) after it. Each: pieces in `src/combat/robotModels/`,
+  Robots PR 399, excavator PR 400, crusher PR 402, strider PR 404, attack drone and dead robots PR 406, war rig, tank, bus and turrets (`src/vehicles/rigs/`) PR 408; icons redrawn. Each: pieces in `src/combat/robotModels/`,
   an entry in `labs/bestiary/enemies.ts`, a line in `tools/enemymodels-check.ts`.
 
 ## Next, in order
