@@ -386,6 +386,21 @@ function pickUp(w: World, label = "") {
   console.log(`  ${row.join(" · ")}`);
 }
 
+// 3a2. Walking against the convoy's side: the hips jolt a few centimetres every step. The crane still grips (it hung over
+// the mech for good before 2026-12-22, waiting for a speed match it never got).
+{
+  const w = world();
+  place(w, 11, 6);
+  let t = 0;
+  for (; t < 40 && w.carry.state !== "aboard"; t += DT) {
+    const free = w.carry.state === "walking" || w.carry.state === "inRange" || w.carry.state === "pickup";
+    if (free) { const j = Math.floor(t * 30) % 2 ? 0.03 : -0.03; w.sim.pos.x += j; w.sim.pelvis.x += j; }
+    tick(w, free ? pace(w) : still);
+  }
+  console.log(`-- pick-up while jolting: ${w.carry.state === "aboard" ? t.toFixed(1) + " s" : "missed"}`);
+  if (w.carry.state !== "aboard") fail(`a jolting mech beside the crane was never picked up (ended ${w.carry.state} ${w.carry.phase})`);
+}
+
 // 3b. The rear mech bay (Keith 2026-10-25): a mech beside it is picked up by its own crane (the nearer one), set on
 // its set-down pad, and launched again from its launch pad.
 {

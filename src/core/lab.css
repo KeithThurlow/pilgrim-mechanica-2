@@ -138,3 +138,6 @@ html.touch .convoy-shop { top: var(--tp-top, 80px) !important; right: calc(8px +
 @media (orientation: landscape) {
   html.touch .panel { max-height: 62%; }
 }
+
+/* The bay and the inventory: the hull and energy bars and the big notes sat over their left column and top. */
+html:has(.inv:not([hidden]), .bay:not([hidden])) :is(.left-stack, .exp-top) { visibility: hidden; }
