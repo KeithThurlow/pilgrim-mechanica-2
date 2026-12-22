@@ -9,8 +9,9 @@
 // The window stores a lead of `pad` coarse cells round what the patch draws, filled ahead under the budget, so rows
 // are ready before they come into view (Keith 2026-10-31: walking north by the convoy, the top of the patch showed
 // rows of ground from the far side of the window, metres off, while the plough's refills held the queue). Anything the
-// lead hasn't reached when it comes into view is filled that frame, whatever the budget. Refills of changed ground
-// wait on the budget behind the lead, merged per row so the plough's overlapping boxes sample each row once.
+// lead hasn't reached when it comes into view is filled that frame, whatever the budget. Fine refills of
+// changed ground wait on the budget behind the lead, merged per row so the plough's overlapping boxes sample each row once;
+// coarse ones are done the frame they change (copied off the chunks, so cheap), so the edge always meets the chunks.
 import * as THREE from "three/webgpu";
 import type { DuneField, GroundSample } from "./terrain";
 import { groundColour } from "./groundColour";
@@ -215,21 +216,22 @@ export class GroundWindow {
       this.stats.askedTotal += ask.length;
       this.stats.inflight = this.inflight.size;
     }
+    // Changed coarse rows whatever the budget: nearly all copied off the chunks, and until they are, the patch's edge
+    // stands off the chunk it should meet (up to 1.6 m beside the plough, for a few frames on a slow machine).
+    for (const [j, sp] of this.dirtyCoarse) { cs += this.fillCoarse({ fine: false, j, i0: sp[0], i1: sp[1] }); any = true; }
+    this.dirtyCoarse.clear();
     while (this.queue.length) {
       if (any && performance.now() - t0 > budgetMs) break;
       const r = this.queue.shift()!;
       any = true;
       if (r.fine) fs += this.fillFine(r); else cs += this.fillCoarse(r);
     }
-    // Changed rows, coarse first (the patch's edge and the chunks' match), each row once with its merged span.
-    for (const [map, fine] of [[this.dirtyCoarse, false], [this.dirtyFine, true]] as const) {
-      for (const [j, sp] of map) {
-        if (any && performance.now() - t0 > budgetMs) break;
-        map.delete(j);
-        any = true;
-        const r = { fine, j, i0: sp[0], i1: sp[1] };
-        if (fine) fs += this.fillFine(r); else cs += this.fillCoarse(r);
-      }
+    // Changed fine rows, each once with its merged span.
+    for (const [j, sp] of this.dirtyFine) {
+      if (any && performance.now() - t0 > budgetMs) break;
+      this.dirtyFine.delete(j);
+      any = true;
+      fs += this.fillFine({ fine: true, j, i0: sp[0], i1: sp[1] });
     }
     if (any) this.version++;
     if (!this.queue.length && !this.inflight.size && this.full) { this.full = false; }
