@@ -82,6 +82,8 @@ const wrap = (a: number) => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (
 export class CraneCarry {
   state: CarryState = "walking";
   phase: Phase = "";
+  /** Seconds the cradle has been over the mech (reach). */
+  private overT = 0;
   /** The mech hangs from the cradle. */
   attached = false;
   /** False after a launch until the mech has left the range once. */
@@ -329,7 +331,7 @@ export class CraneCarry {
       case "pickup": {
         // Leave before the grip and it's off.
         if (dist > v.craneRange + 2) { this.state = "walking"; this.phase = ""; this.aborts++; stow(); break; }
-        if (this.reachFor(sim)) {
+        if (this.reachFor(sim, dt)) {
           this.state = "lifting"; this.phase = "lift"; this.attached = true; this.pickups++;
           this.relHeading = wrap(sim.heading - p.heading);
         }
@@ -372,7 +374,7 @@ export class CraneCarry {
         if (Math.hypot(l.x - this.launchAt.x, l.z - this.launchAt.z) > v.deckPadRadius + 1.2) {
           this.state = "aboard"; this.phase = ""; this.timer = 0; this.aborts++; stow(); break;
         }
-        if (this.reachFor(sim)) {
+        if (this.reachFor(sim, dt)) {
           this.state = "deploying"; this.phase = "lift"; this.attached = true;
           this.relHeading = wrap(sim.heading - p.heading);
           out = null;
@@ -455,7 +457,7 @@ export class CraneCarry {
   }
 
   /** The crane reaches for the mech where it stands and lowers onto it; true once the cradle grips. */
-  private reachFor(sim: WalkerSim) {
+  private reachFor(sim: WalkerSim, dt: number) {
     const cr = this.crane, v = this.v;
     const r = cr.rel(sim.pos.x, sim.pos.z);
     const gripY = sim.pelvis.y + v.craneGrip;
@@ -463,7 +465,11 @@ export class CraneCarry {
     if (this.phase === "reach") {
       cr.steadying = true;
       cr.track(r.slew, r.radius, gripY + 3);
-      if (off < 1.2 && cr.settled(4 * D2R, 1)) this.phase = "lower";
+      // Held over it for a moment is enough. It used to wait for the crane's axes to match the mech's own speed too, which
+      // a mech pushing against the convoy's side (its hips jolting every step) never gave it: the crane hung over it for
+      // good (2026-12-22).
+      this.overT = off < 1.2 ? this.overT + dt : 0;
+      if (this.overT >= 0.25) { this.phase = "lower"; this.overT = 0; }
       return false;
     }
     cr.steadying = true;
