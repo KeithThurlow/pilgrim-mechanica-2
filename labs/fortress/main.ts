@@ -31,6 +31,7 @@ import { Hubs, HUB_LIFE_DEFAULTS, HUB_LIFE_PARAMS } from "../../src/expedition/h
 import type { FabState } from "../../src/pois/fabricators";
 import { SwarmCamps, SWARM_CAMP_DEFAULTS } from "../../src/expedition/swarmCamps";
 import { CampField, CAMP_DEFAULTS } from "../../src/expedition/camps";
+import { LANCE_DEFAULTS } from "../../src/expedition/lances";
 import { ROBOT_DEFAULTS } from "../../src/combat/robots";
 import { ROBOT_TEAR_DEFAULTS } from "../../src/combat/robotTearFx";
 
@@ -40,7 +41,7 @@ const SEED = Number(params.get("seed") ?? 3) >>> 0;
 /** The fortress's centre: straight ahead, its outer wall a little past the wake distance. */
 const CZ = 250;
 
-const LAB_DEFAULTS = { ...KIT_DEFAULTS, ...POI_DEFAULTS, ...SITE_DEFAULTS, ...SALVAGE_DEFAULTS, ...SALVAGE_FX_DEFAULTS, ...FORT_LIFE_DEFAULTS, ...INFANTRY_DEFAULTS, ...BANDIT_LOOK_DEFAULTS, ...HUB_LIFE_DEFAULTS, ...SWARM_CAMP_DEFAULTS, ...CAMP_DEFAULTS, ...ROBOT_DEFAULTS, ...ROBOT_TEAR_DEFAULTS, campChance: 0 };
+const LAB_DEFAULTS = { ...KIT_DEFAULTS, ...LANCE_DEFAULTS, ...POI_DEFAULTS, ...SITE_DEFAULTS, ...SALVAGE_DEFAULTS, ...SALVAGE_FX_DEFAULTS, ...FORT_LIFE_DEFAULTS, ...INFANTRY_DEFAULTS, ...BANDIT_LOOK_DEFAULTS, ...HUB_LIFE_DEFAULTS, ...SWARM_CAMP_DEFAULTS, ...CAMP_DEFAULTS, ...ROBOT_DEFAULTS, ...ROBOT_TEAR_DEFAULTS, campChance: 0 };
 const LAYOUT_KEYS = new Set([...KIND_PARAMS.fortress, ...KIND_PARAMS.hub, ...POI_PARAMS].map((p) => p.key));
 
 let pois!: PoiField;
