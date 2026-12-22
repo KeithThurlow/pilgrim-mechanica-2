@@ -43,7 +43,9 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
       for (const r of q.runs) len += r.i1 - r.i0 + 1;
       const heights = new Float32Array(len), field = ground.field;
       let o = 0;
+      field.skin = true;
       for (const r of q.runs) { const z = r.j * f; for (let i = r.i0; i <= r.i1; i++) heights[o++] = field.height(i * f, z); }
+      field.skin = false;
       post({ type: "fine", req: q, heights }, [heights.buffer]);
     } else if (m.type === "frame") {
       const rf = ground.robots?.frame() ?? null, robots = rf ? { ...rf, ms: ground.robots!.ms } : null;

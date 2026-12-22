@@ -91,6 +91,8 @@ export interface ModifierSample {
   lift: number;
   /** Share of the small bumps kept on the floor. */
   rough: number;
+  /** Asked for the ground as drawn (DuneField.skin): a modifier whose shape a model covers leaves itself out. */
+  skin?: boolean;
 }
 
 /**
@@ -174,6 +176,12 @@ export class DuneField {
    */
   grid: { height(x: number, z: number): number } | null = null;
   gridReads = false;
+  /**
+   * Reads give the sand as drawn while on: without the cores of a fortress's containers, which the containers' own
+   * models cover (on the 1 m grid they stuck out of them as saw teeth). Only the chunk fills turn it on, round one
+   * vertex; everything that walks, shoots or thinks reads the real ground.
+   */
+  skin = false;
   /** The ground's height: worked out, or the grid's (exact on its nodes, bilinear between) while gridReads is on. */
   height(x: number, z: number): number { return this.gridReads && this.grid ? this.grid.height(x, z) : this.sample(x, z, this.hs).h; }
   /** The ground's height worked out here and now, whatever the grid remembers. */
@@ -201,6 +209,7 @@ export class DuneField {
     if (raw) return out;
     const swell = out.swell!, bumps = out.bumps!;
     const m = this.mod;
+    m.skin = this.skin;
     if (this.modifier && this.modifier.at(x, z, m)) {
       // Blend toward a smooth floor that rides the swell, plus berms at the edges.
       const floor = swell + m.lift + bumps * m.rough;

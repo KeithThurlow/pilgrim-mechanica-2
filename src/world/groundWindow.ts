@@ -260,7 +260,13 @@ export class GroundWindow {
     this.stats.inflight = this.inflight.size;
   }
 
+  // The sand as drawn (DuneField.skin), like the chunks: no container cores.
   private fillFine(r: Run) {
+    this.field.skin = true;
+    try { return this.fineRun(r); } finally { this.field.skin = false; }
+  }
+
+  private fineRun(r: Run) {
     const S = this.sub, P = this.pad, lo = (this.gz - P) * S, hi = (this.gz + this.nc + P) * S;
     if (r.j < lo || r.j > hi) return 0;
     const i0 = Math.max(r.i0, (this.gx - P) * S), i1 = Math.min(r.i1, (this.gx + this.nc + P) * S);
@@ -283,6 +289,11 @@ export class GroundWindow {
   }
 
   private fillCoarse(r: Run) {
+    this.field.skin = true;
+    try { return this.coarseRun(r); } finally { this.field.skin = false; }
+  }
+
+  private coarseRun(r: Run) {
     const P = this.pad;
     if (r.j < this.gz - P || r.j > this.gz + this.nc + P) return 0;
     const i0 = Math.max(r.i0, this.gx - P), i1 = Math.min(r.i1, this.gx + this.nc + P);

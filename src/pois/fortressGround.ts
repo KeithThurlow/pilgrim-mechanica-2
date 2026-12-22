@@ -287,7 +287,7 @@ export class SiegeWalls implements GroundModifier {
   private list: PoiPlacement[] = [];
   at(x: number, z: number, out: ModifierSample): boolean {
     let h = 0;
-    for (const p of this.near(x, z, this.list)) if (this.reaching(p, x, z)) h = Math.max(h, wallHeight(this.layout(p), x, z, this.down));
+    for (const p of this.near(x, z, this.list)) if (!(out.skin && p.kind === "fortress") && this.reaching(p, x, z)) h = Math.max(h, wallHeight(this.layout(p), x, z, this.down));
     if (h <= 0) return false;
     out.w = 0; out.berm = h; out.lift = 0; out.rough = 0;
     return true;

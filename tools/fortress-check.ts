@@ -116,6 +116,11 @@ for (const p of sieges.slice(0, 6)) {
       if (!wallMetal(L, p.x + sx * R, p.z + sz * R, w.walls.down) || !w.field.metalAt(p.x + sx * R, p.z + sz * R)) fail(`${p.id}: a container at ${R.toFixed(0)} m is not metal to rounds`);
       const dr = R + ring.top + ring.face + ring.driftW * 0.5;
       if (ring.drift > 0 && wallMetal(L, p.x + sx * dr, p.z + sz * dr, w.walls.down)) fail(`${p.id}: the drift at ${dr.toFixed(0)} m is metal to rounds`);
+      // The sand as drawn leaves the containers' core out (DuneField.skin): their models cover it.
+      w.field.skin = true;
+      const drawn = w.field.height(p.x + sx * R, p.z + sz * R) - floor(p.x + sx * R, p.z + sz * R);
+      w.field.skin = false;
+      if (p.kind === "fortress" && drawn > 0.05) fail(`${p.id}: the drawn sand stands ${drawn.toFixed(1)} m up in the wall at ${(a * 57.3).toFixed(0)} deg`);
       if (top < ring.h * 0.95) { fail(`${p.id}: ring at ${R.toFixed(0)} m only ${top.toFixed(1)} m high at ${(a * 57.3).toFixed(0)} deg`); break; }
       // The container face: the rise from the drift at its foot to the top, over the face's width, either side (the
       // least of the two sides counts).

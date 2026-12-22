@@ -663,11 +663,11 @@ export function buildFortress(p: PoiPlacement, v: FortValues): PoiSite {
   const ca = Math.cos(p.yaw), sa = Math.sin(p.yaw);
   const loc = (x: number, z: number): [number, number] => { const dx = x - p.x, dz = z - p.z; return [dx * ca - dz * sa, dx * sa + dz * ca]; };
   // A prop's y is from the ground under its centre; on a wall's line that ground is the container plug (h).
-  const box = (x: number, z: number, cy: number, size: [number, number, number], tone: Tone, yaw: number, pitch = 0, roll = 0, door = 1, doorCy = cy) => {
+  const box = (x: number, z: number, cy: number, size: [number, number, number], tone: Tone, yaw: number, pitch = 0, roll = 0, door = 1, low = true) => {
     const [lx, lz] = loc(x, z);
-    b.prop("box", lx, lz, cy, size, tone, yaw - p.yaw, pitch, roll);
-    // The doors' end: a darker plate (door 1: at +z of the box, -1: at -z, 0: none).
-    if (size[2] > 4 && door) b.prop("box", lx + door * Math.sin(yaw - p.yaw) * (size[2] / 2 + 0.02), lz + door * Math.cos(yaw - p.yaw) * (size[2] / 2 + 0.02), doorCy, [size[0] * 0.96, size[1] * 0.94, 0.06], "dark", yaw - p.yaw, pitch, roll);
+    b.prop("container", lx, lz, cy, size, tone, yaw - p.yaw, pitch, roll);
+    // The doors' end: 1 at +z of the box, -1 at -z, 0 none. low: it stands on the ground.
+    Object.assign(b.props[b.props.length - 1], { door: Math.sign(door), low });
   };
 
   // The walls: containers along every ring's line, stood on end or stacked two high lying along it, leaving the gates.
@@ -687,7 +687,7 @@ export function buildFortress(p: PoiPlacement, v: FortValues): PoiSite {
         box(x, z, BOX.long / 2 - sink - ring.h, [BOX.high, BOX.long, BOX.wide], tone, yaw + Math.PI / 2 + b.jit(0.08), b.jit(0.05), b.jit(0.05));
       } else {
         box(x, z, BOX.high / 2 - 0.15 - ring.h, [BOX.wide, BOX.high, BOX.long], tone, yaw + b.jit(0.03));
-        box(x + b.jit(0.15), z + b.jit(0.15), BOX.high * 1.5 - 0.15 - ring.h, [BOX.wide, BOX.high, BOX.long], b.one(BOX_TONES), yaw + b.jit(0.08), 0, b.jit(0.02));
+        box(x + b.jit(0.15), z + b.jit(0.15), BOX.high * 1.5 - 0.15 - ring.h, [BOX.wide, BOX.high, BOX.long], b.one(BOX_TONES), yaw + b.jit(0.08), 0, b.jit(0.02), 1, false);
       }
       // Spikes and a scrap flag now and then: a fortress skyline.
       if (b.r() < 0.08) { const [lx, lz] = loc(x, z); b.prop("rib", lx, lz, 3 - ring.h + 3.5, [0.3, 0.3, b.range(3, 5)], "dark", yaw - p.yaw, Math.PI / 2 - b.jit(0.2), 0); }
@@ -715,7 +715,7 @@ export function buildFortress(p: PoiPlacement, v: FortValues): PoiSite {
       for (let c = 0; c < n; c++) {
         const off = (c - (k.cols - 1) / 2) * BOX.wide;
         const t = k.kind === "shack" && b.r() < 0.6 ? tone : b.one(BOX_TONES);
-        box(k.x + wx * off + b.jit(0.08), k.z + wz * off + b.jit(0.08), BOX.high * (j + 0.5) - 0.15 - k.h, [BOX.wide, BOX.high, BOX.long], t, k.a + b.jit(0.04), 0, 0, endOn && j === 0 ? Math.sign(fu) : 0, BOX.high * (j + 0.5) - 0.15 - FACE_DRIFT);
+        box(k.x + wx * off + b.jit(0.08), k.z + wz * off + b.jit(0.08), BOX.high * (j + 0.5) - 0.15 - k.h, [BOX.wide, BOX.high, BOX.long], t, k.a + b.jit(0.04), 0, 0, endOn && j === 0 ? Math.sign(fu) : 0, j === 0);
       }
     }
     if (k.kind !== "shack") continue;

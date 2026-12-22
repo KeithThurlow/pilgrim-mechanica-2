@@ -17,6 +17,7 @@ export class ModifierStack implements GroundModifier {
     let any = false;
     let W = 0, B = 0, L = 0, R = 0; // L and R carry weight W (sums of lift and rough times their share)
     const s = this.s;
+    s.skin = out.skin;
     for (const m of this.list) {
       if (!m.at(x, z, s)) continue;
       any = true;
