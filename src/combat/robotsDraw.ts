@@ -23,11 +23,7 @@ import {
   sawGeometry, pipeGeometry,
   DARK, ROBOT_PALETTE,
 } from "./robotShapes";
-import { scrapperBody, scrapperThigh, scrapperShin } from "./robotModels/scrapper";
-import { cutterBody } from "./robotModels/cutter";
-import { quadBody, quadTurret, quadWeapon } from "./robotModels/quad";
-import { midThigh, midShin } from "./robotModels/midLeg";
-import { excavatorBody, excavatorThigh, excavatorShin, excavatorFoot } from "./robotModels/excavator";
+import { robotModel, type RobotModel } from "./robotModels";
 import { LAMP_ROBOT, LAMP_ROBOT_GLOW, type LampEmit } from "../world/lamps";
 import { BIG_CORE_Y, BIG_CORE_R, stumpWay } from "./robotWeakPoints";
 import { RobotBeamDraw } from "./robotBeamDraw";
@@ -183,20 +179,20 @@ export class RobotsDraw {
       this.group.add(mesh);
       return new Pool(mesh, n);
     };
-    this.smallBodies = pool(scrapperBody(), M);
-    this.smallThighs = pool(scrapperThigh(), M * SMALL_LEGS);
-    this.smallShins = pool(scrapperShin(), M * SMALL_LEGS);
-    this.midThighs = pool(midThigh(), M * WALK_LEGS);
-    this.midShins = pool(midShin(), M * WALK_LEGS);
-    this.midBodies = pool(cutterBody(), M);
-    this.quadBodies = pool(quadBody(), cap(512));
-    this.quadTurrets = pool(quadTurret(), cap(512));
-    this.quadGuns = [0, 1, 2, 3].map((w) => pool(quadWeapon(w), cap(256)));
-    this.bigBodies = pool(excavatorBody(), cap(256));
-    this.bigThighs = pool(excavatorThigh(), cap(256) * WALK_LEGS);
-    this.bigShins = pool(excavatorShin(), cap(256) * WALK_LEGS);
+    this.smallBodies = pool(robotModel("scrapperBody"), M);
+    this.smallThighs = pool(robotModel("scrapperThigh"), M * SMALL_LEGS);
+    this.smallShins = pool(robotModel("scrapperShin"), M * SMALL_LEGS);
+    this.midThighs = pool(robotModel("midThigh"), M * WALK_LEGS);
+    this.midShins = pool(robotModel("midShin"), M * WALK_LEGS);
+    this.midBodies = pool(robotModel("cutterBody"), M);
+    this.quadBodies = pool(robotModel("quadBody"), cap(512));
+    this.quadTurrets = pool(robotModel("quadTurret"), cap(512));
+    this.quadGuns = [0, 1, 2, 3].map((w) => pool(robotModel(`quadGun${w}` as RobotModel), cap(256)));
+    this.bigBodies = pool(robotModel("excavatorBody"), cap(256));
+    this.bigThighs = pool(robotModel("excavatorThigh"), cap(256) * WALK_LEGS);
+    this.bigShins = pool(robotModel("excavatorShin"), cap(256) * WALK_LEGS);
     this.saws = pool(sawGeometry(), M, lamp, false);
-    this.buckets = pool(excavatorFoot(), cap(256) * WALK_LEGS);
+    this.buckets = pool(robotModel("excavatorFoot"), cap(256) * WALK_LEGS);
     this.limbs = pool(pipeGeometry(10), cap(256) * WALK_LEGS);
     this.cables = pool(pipeGeometry(5), M * 16);
     this.lamps = pool(new THREE.BoxGeometry(1, 1, 1), M * 3, lamp, false);
