@@ -4,7 +4,9 @@
 // here, or kill it and escalate the zone?).
 //
 // A share of the salvage POIs (crusherSiteChance, seeded by the POI's id; never fortresses, hubs or bare rock) have a
-// crusher grazing on them: it walks from spot to spot and eats them (a spot it eats is gone, the player's loss). It
+// crusher grazing on them: once the player is within crusherGraze it walks from spot to spot and eats them (before
+// 2026-12-22 it ate from the moment it stood up, 550 m off, and most sites were bare on arrival). What it ate is in its
+// belly: killing it spills crusherBelly of the scrap (onBelly). It
 // goes for the mech only inside crusherHunt (shorter out here) and hurts at crusherSiteDamage of the lab's numbers.
 // Killing it: its core goes up a moment later in a massive blast (Keith 2026-11-06, src/combat/crusherField.ts; it was a
 // red flare column), every camp within crusherCallWake hears it, and with chance
@@ -30,6 +32,7 @@ export const CRUSHER_SITE_DEFAULTS = {
   // Out in the world it minds its salvage more than you.
   crusherHunt: 28,
   crusherEatTime: 8,
+  crusherGraze: 100, crusherBelly: 1,
   crushersOn: 1, crusherSiteChance: 0.75, crusherSiteDamage: 0.6, crusherSiteNear: 550, crusherSiteFar: 750,
   crusherCall: 0.75, crusherCallSize: 30, crusherCallFrom: 160, crusherCallWake: 250,
 };
@@ -41,6 +44,8 @@ export const CRUSHER_SITE_PARAMS: Param[] = [
   { key: "crusherSiteDamage", label: "Damage (× the lab's)", min: 0, max: 2, step: 0.05, group: G, tip: "Out here it's a nuisance while you salvage, not a killer" },
   { key: "crusherSiteNear", label: "Stands up within (m)", min: 100, max: 1500, step: 10, group: G },
   { key: "crusherSiteFar", label: "Taken off past (m)", min: 150, max: 2000, step: 10, group: G },
+  { key: "crusherGraze", label: "Eats once you're within (m)", min: 0, max: 1500, step: 10, group: G, tip: "Further off it only stands guard, so the site still has its salvage when you get there" },
+  { key: "crusherBelly", label: "A kill pays back what it ate (share)", min: 0, max: 2, step: 0.05, group: G, tip: "The scrap of the spots it ate spills out of the wreck. 0: gone for good" },
   { key: "crusherCall", label: "A kill calls a swarm (chance)", min: 0, max: 1, step: 0.01, group: G, tip: "Its death blast: kill it and the zone escalates" },
   { key: "crusherCallSize", label: "The swarm it calls (robots)", min: 1, max: 150, step: 1, group: G },
   { key: "crusherCallFrom", label: "The swarm comes from (m off)", min: 40, max: 600, step: 5, group: G },
@@ -69,6 +74,10 @@ export class CrusherSites {
   private live = new Map<string, Live>();
   private health = new Map<string, number>();
   private dead = new Set<string>();
+  /** Scrap eaten, by site: spills out when its crusher is killed. */
+  private belly = new Map<string, number>();
+  /** A killed crusher's wreck spills the scrap it ate, at (x, z). */
+  onBelly: ((scrap: number, x: number, z: number, poi: string) => void) | null = null;
   private food: (CrusherFood & { spot: SpotState })[] = [];
   private spotIds = new Map<string, number>();
   private scanT = 0;
@@ -79,7 +88,9 @@ export class CrusherSites {
     this.cf.onAte = (food) => {
       const f = this.food.find((x) => x.id === food);
       // Eaten: the spot is gone (stripped, paying nobody).
-      if (f) { f.spot.progress = 1; f.spot.done = true; }
+      if (!f) return;
+      this.belly.set(f.spot.poi, (this.belly.get(f.spot.poi) ?? 0) + this.sites.salvage.pay(f.spot));
+      f.spot.progress = 1; f.spot.done = true;
     };
     this.cf.onDown = (c) => this.died(c);
   }
@@ -88,7 +99,7 @@ export class CrusherSites {
 
   reset() {
     for (const l of this.live.values()) this.cf.remove(l.c);
-    this.live.clear(); this.health.clear(); this.dead.clear();
+    this.live.clear(); this.health.clear(); this.dead.clear(); this.belly.clear();
   }
 
   /** Mech radar contacts (big robots). */
@@ -114,7 +125,9 @@ export class CrusherSites {
     // Food: the unstripped spots of the sites with a crusher on them.
     this.food.length = 0;
     for (const s of this.sites.salvage.spots) {
-      if (s.done || !this.live.has(s.poi)) continue;
+      if (s.done) continue;
+      const l = this.live.get(s.poi);
+      if (!l || Math.hypot(l.poi.x - p.x, l.poi.z - p.z) > v.crusherGraze) continue;
       let id = this.spotIds.get(s.id);
       if (id === undefined) { id = this.spotIds.size + 1; this.spotIds.set(s.id, id); }
       this.food.push({ id, x: s.x, y: this.field.height(s.x, s.z) + s.h, z: s.z, spot: s });
@@ -161,6 +174,9 @@ export class CrusherSites {
     if (!site) return;
     this.live.delete(site);
     this.dead.add(site);
+    const spill = Math.round((this.belly.get(site) ?? 0) * v.crusherBelly);
+    this.belly.delete(site);
+    if (spill > 0) this.onBelly?.(spill, c.x, c.z, site);
     // Keith 2026-11-06: the death blast is the signal now (src/combat/crusherField.ts); the red flare column is gone.
     if (v.crusherCallWake > 0) this.swarms.noise(c.x, c.z, v.crusherCallWake);
     if (idShare(site, 31) < v.crusherCall) {

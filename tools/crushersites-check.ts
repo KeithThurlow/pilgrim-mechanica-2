@@ -41,7 +41,7 @@ const mkPoi = (id: string, x: number, z: number) => ({ id, kind: "debrisField", 
 let pois = [mkPoi(pick(true), 200, 0)];
 const spots: SpotState[] = [];
 for (let k = 0; k < 4; k++) spots.push({ id: `s${k}`, section: 0, x: 200 + (k - 1.5) * 8, z: (k % 2) * 8, h: 0.5, value: 20, time: 3, label: "plate", poi: pois[0].id, progress: 0, done: false } as SpotState);
-const sites = { poisIn: () => pois, salvage: { spots } } as unknown as FieldSites;
+const sites = { poisIn: () => pois, salvage: { spots, pay: (s: SpotState) => s.value } } as unknown as FieldSites;
 const groups: { id: string; n: number; x: number; z: number; goal?: { x: number; z: number } }[] = [];
 let noise = 0;
 const swarms = {
@@ -59,7 +59,15 @@ const step = (s: number, hunting = false) => { for (let k = 0; k < s * 60; k++) 
 step(1);
 if (cs.count !== 1) fail(`one site near: ${cs.count} crushers (want 1)`);
 const c0 = cs.cf.pack.list[0];
-// 3. Nobody to hunt: it eats the spots.
+// 3. 200 m off it leaves the salvage alone (it ate sites bare before anyone could walk there); close, it eats.
+step(60);
+if (spots.some((s) => s.done)) fail(`${spots.filter((s) => s.done).length} spots eaten with the mech 200 m off`);
+{ // A walk in from there at 6 m/s: most of the site is still there on arrival.
+  for (let t = 0; t < 30; t++) { mech.x = at.x = Math.min(170, t * 6); step(1); }
+  const left = spots.filter((s) => !s.done).length;
+  console.log(`walking in from 200 m: ${left}/4 spots left on arrival`);
+  if (left < 2) fail(`only ${left}/4 spots left on arrival`);
+}
 { const pts: THREE.Vector3[] = []; cs.threats(0, 0, 600, pts); if (pts.length !== cs.count) fail(`turret threats ${pts.length}, crushers ${cs.count}`); }
 step(40);
 const eaten = spots.filter((s) => s.done).length;
@@ -74,13 +82,17 @@ mech.x = 0; at.x = 0;
 step(1);
 const c1 = cs.cf.pack.list.find((c) => c.alive);
 if (!c1 || Math.round(c1.health) !== 1234) fail(`came back with ${c1 ? Math.round(c1.health) : "none"} hp (left with 1234)`);
-// 5. Killed: stays dead, wakes camps, calls a swarm headed for the wreck.
+const ate = spots.filter((s) => s.done).length;
+let belly = 0;
+cs.onBelly = (n) => { belly += n; };
+// 5. Killed: spills what it ate, stays dead, wakes camps, calls a swarm headed for the wreck.
 // Keith 2026-11-06: the call comes with its core going up, a moment after it falls (crusherDeathDelay).
 if (c1) cs.cf.pack.hit(c1, 1e6);
 step(Math.max(0, v.crusherDeathDelay - 0.3));
 if (cs.calls || cs.cf.deathBlasts) fail("the swarm was called (or the core went up) before the death delay ran out");
 step(1);
 if (cs.cf.deathBlasts !== 1) fail(`${cs.cf.deathBlasts} death blasts from one kill (want 1)`);
+if (belly !== ate * 20) fail(`the kill spilled ${belly} scrap, it ate ${ate * 20}`);
 const g = groups[0];
 console.log(`kill: noise ${noise}, swarms called ${cs.calls}${g ? ` (${g.n} robots from ${Math.round(Math.hypot(g.x - c1!.x, g.z - c1!.z))} m, heading for the wreck ${g.goal ? Math.round(Math.hypot(g.goal.x - c1!.x, g.goal.z - c1!.z)) : "-"} m off)` : ""}`);
 if (!noise) fail("the kill woke no camps");
