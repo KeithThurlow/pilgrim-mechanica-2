@@ -18,7 +18,7 @@ stays the contract and the queue: a cloud agent takes an item the same way (`[~]
 
    New scripts can live in the old repo for now, but name the script in the item when you tick it.
 4. Export to the path the item names, following **The contract** below, and render the check shots.
-5. Tick it `[x] (desktop, date, script path, tris)`, add a row to `docs/assets.md`, add a line to `state.md` Changes
+5. Tick it `[x] (desktop, date, script path, tris)`, add a row to `docs/assets.md`, add a line to `docs/changes/`
    ("assets: …, wiring is for the cloud side"), then commit and push.
    - Don't wire the model into the game code. The cloud side swaps the stand-in in, since it knows which agent owns
      which file.

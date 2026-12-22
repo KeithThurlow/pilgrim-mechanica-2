@@ -904,7 +904,7 @@ for (const [lod, guards] of [[ESCORT_DEFAULTS.escortLodDist, 0], [1, 0], [ESCORT
   console.log(`  slowest 10 s: ${(worstPace * 100).toFixed(0)}% of the convoy's progress (escort ${paceWho}) · worst roll ${(worstRoll / D2R).toFixed(0)}°, over 40° ${((leaning / Math.max(1, samples)) * 100).toFixed(2)}% of the time · pitch ${(worstPitch / D2R).toFixed(0)}° · lowest up ${worstUp.toFixed(2)}`);
   if (off < 0.8) fail(`escorts off the road only ${(off * 100).toFixed(0)}% of the time (they should ride the dunes beside it)`);
   // Not judged with the lane mechs: they push the trucks wide onto rougher dunes, where a war rig can bog for a while
-  // (known; state.md). What's judged there is the cars: never touched.
+  // (known; docs/known-gaps.md). What's judged there is the cars: never touched.
   if (!guards && worstPace < 0.3) fail(`escort ${paceWho} made only ${(worstPace * 100).toFixed(0)}% of the convoy's progress in 10 s: stuck`);
   if (leaning / Math.max(1, samples) > 0.005) fail(`escorts leaned over 40° ${((leaning / samples) * 100).toFixed(2)}% of the time`);
   if (nan) fail("an escort went non-finite");
