@@ -44,7 +44,7 @@ for (const e of ENEMIES) pick.add(new Option(e.label, e.id));
 let current = ENEMIES.find((e) => e.id === params.get("model")) ?? ENEMIES[0];
 let shown: Shown | null = null;
 let cam: "game" | "close" = params.get("cam") === "close" ? "close" : "game";
-let spin = 0;
+let spin = 0, zoom = Number(params.get("zoom")) || 0;
 
 const controls = new OrbitControls(camera, app.renderer.domElement);
 controls.enableDamping = true;
@@ -52,7 +52,7 @@ controls.maxPolarAngle = 1.55;
 
 /** The game camera looks 50° down from the south (W is up the screen); close is a low three-quarter. */
 function setCam() {
-  const e = current, far = Number(params.get("zoom")) || (cam === "game" ? Math.max(14, e.size * 4) : e.size * 2.1);
+  const e = current, far = zoom || (cam === "game" ? Math.max(14, e.size * 4) : e.size * 2.1);
   const down = (cam === "game" ? 50 : 24) * (Math.PI / 180);
   controls.target.set(0, e.look, 0);
   camera.position.set(0, e.look + Math.sin(down) * far, -Math.cos(down) * far);
@@ -94,8 +94,8 @@ if (params.has("bare")) {
 }
 
 /** For shots: show a model from a camera at a facing (the page's shaders are kept between them). */
-(window as unknown as { __bestiary: unknown }).__bestiary = (id: string, view: "game" | "close", turn: number) => {
-  current = ENEMIES.find((e) => e.id === id) ?? current; cam = view; V.facing = turn; show();
+(window as unknown as { __bestiary: unknown }).__bestiary = (id: string, view: "game" | "close", turn: number, far = 0) => {
+  current = ENEMIES.find((e) => e.id === id) ?? current; cam = view; V.facing = turn; zoom = far; show();
 };
 
 show();
