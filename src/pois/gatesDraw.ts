@@ -4,12 +4,12 @@
 import * as THREE from "three/webgpu";
 import type { Gates, GateState } from "./gates";
 import { along } from "./fortress";
+import { KitGeo, KIND, dice } from "../look/siegeKit";
 
-const steel = new THREE.MeshStandardMaterial({ color: 0x6f6a62, metalness: 0.4, roughness: 0.6, flatShading: true });
-const dark = new THREE.MeshStandardMaterial({ color: 0x34302c, metalness: 0.3, roughness: 0.7, flatShading: true });
 /** How far the plates and posts run into the ground: the floor rolls across a gap, and the gate stands on its middle. */
 const SINK = 1;
-const hazard = new THREE.MeshStandardMaterial({ color: 0xc9961e, metalness: 0.1, roughness: 0.7, flatShading: true });
+const STEEL = 0x7b756a, DARK = 0x3f3a34, HAZARD = 0xc2922e;
+const M = new THREE.Matrix4();
 
 export class GatesDraw {
   readonly group = new THREE.Group();
@@ -35,24 +35,24 @@ function build(s: GateState): THREE.Group {
   const W = (gate.w + 1.2) / slant, T = gate.t + 0.6;
   g.position.set(gate.x, s.floor, gate.z);
   g.rotation.y = yaw; // local z across the wall, local x along it
-  const add = (mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
-    m.position.set(x, y, z);
-    m.castShadow = true; m.receiveShadow = true;
-    g.add(m);
-  };
+  const kit = new KitGeo();
+  const add = (color: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, kind: number = KIND.BLOCK) =>
+    kit.box(M.makeTranslation(x, y, z), [sx, sy, sz], color, kind, { seed: dice(x, y, gate.a), base: 0 });
   // Plates, a little ragged in height.
   const n = Math.max(2, Math.round(W / 2.4));
   for (let i = 0; i < n; i++) {
     const w = W / n, x = -W / 2 + w * (i + 0.5), hh = h * (1.06 + 0.06 * Math.sin(i * 2.3 + gate.a * 5));
-    add(steel, w - 0.08, hh + SINK, T, x, (hh - SINK) / 2, 0);
+    add(STEEL, w - 0.08, hh + SINK, T - 0.1 * (i % 2), x, (hh - SINK) / 2, 0, KIND.PLATE);
   }
   // Girders across both faces, posts, and a hazard stripe.
   for (const side of [-1, 1]) {
-    for (const y of [h * 0.25, h * 0.7]) add(dark, W + 0.4, 0.45, 0.35, 0, y, side * (T / 2 + 0.17));
-    add(hazard, W * 0.9, 0.35, 0.05, 0, h * 0.48, side * (T / 2 + 0.03));
+    for (const y of [h * 0.25, h * 0.7]) add(DARK, W + 0.4, 0.45, 0.35, 0, y, side * (T / 2 + 0.17));
+    add(HAZARD, W * 0.96, 0.8, 0.08, 0, h * 0.475, side * (T / 2 + 0.05), KIND.HAZARD);
+    // Braces up the outside, from the sand to the top girder.
+    for (let i = 0; i < n; i++) add(DARK, 0.22, h * 0.95 + SINK, 0.26, -W / 2 + (W * (i + 0.5)) / n, (h * 0.95 - SINK) / 2, side * (T / 2 + 0.1));
   }
-  for (let i = 0; i <= 2; i++) add(dark, 0.45, h + 0.4 + SINK, T + 0.5, -W / 2 + (W * i) / 2, (h + 0.4 - SINK) / 2, 0);
+  for (let i = 0; i <= 2; i++) add(DARK, 0.45, h + 0.4 + SINK, T + 0.5, -W / 2 + (W * i) / 2, (h + 0.4 - SINK) / 2, 0);
+  g.add(kit.mesh());
   return g;
 }
 

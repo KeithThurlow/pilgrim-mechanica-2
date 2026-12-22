@@ -25,8 +25,11 @@ export function siegeLayout(p: PoiPlacement, v: SiegeValues): Layout {
   return p.kind === "hub" ? hubLayout(p, v) : fortLayout(p, v);
 }
 
+/** Which part of the walls to read: all of it, the containers alone (steel), or the sand banked against them alone. */
+export type WallPart = "all" | "steel" | "sand";
+
 /** Height one ring adds at distance d from the centre at heading a (gates in `down` open). */
-function ringHeight(ring: Ring, d: number, a: number, down: ReadonlySet<string>, steel = false) {
+function ringHeight(ring: Ring, d: number, a: number, down: ReadonlySet<string>, part: WallPart = "all") {
   const R = ringR(ring, a), e = Math.abs(d - R), span = ringSpan(ring);
   if (e >= span) return 0;
   const coreW = ring.top + ring.face;
@@ -43,18 +46,18 @@ function ringHeight(ring: Ring, d: number, a: number, down: ReadonlySet<string>,
     // A standing barricade: a plug of the wall's height across the whole cut.
     if (g.barred && !down.has(g.id) && arc < g.w / 2 + ring.face) plug = Math.max(plug, ring.h * (1 - smooth(g.t / 2, g.t / 2 + 0.5, e)));
   }
-  return steel ? Math.max(core, plug) : Math.max(core, drift, plug);
+  return part === "steel" ? Math.max(core, plug) : part === "sand" ? drift : Math.max(core, drift, plug);
 }
 
-/** Height a layout's walls and cover add at (x, z), with the gates in `down` open; `steel`: the containers alone, no sand drift. */
-export function wallHeight(L: Layout, x: number, z: number, down: ReadonlySet<string>, steel = false): number {
+/** Height a layout's walls and cover add at (x, z), with the gates in `down` open (part: only the containers, or only the sand). */
+export function wallHeight(L: Layout, x: number, z: number, down: ReadonlySet<string>, part: WallPart = "all"): number {
   const dx = x - L.x, dz = z - L.z;
   if (Math.abs(dx) > L.reach || Math.abs(dz) > L.reach) return 0;
   const d = Math.hypot(dx, dz);
   if (d > L.reach) return 0;
   const a = Math.atan2(dx, dz);
   let best = 0;
-  for (const ring of L.rings) best = Math.max(best, ringHeight(ring, d, a, down, steel));
+  for (const ring of L.rings) best = Math.max(best, ringHeight(ring, d, a, down, part));
   for (const n of blocksNear(L, x, z)) {
     const b = L.blocks[n];
     if (b.id && down.has(b.id)) continue; // a toppled tower
@@ -66,14 +69,14 @@ export function wallHeight(L: Layout, x: number, z: number, down: ReadonlySet<st
     if (out > b.driftW) continue;
     const core = b.h * (1 - smooth(0, 0.35, out));
     const drift = b.drift * (1 - smooth(0, b.driftW, out));
-    best = Math.max(best, core, steel ? 0 : drift);
+    best = Math.max(best, part === "sand" ? 0 : core, part === "steel" ? 0 : drift);
   }
   return best;
 }
 
 /** Whether a round landing at (x, z) strikes a container rather than the sand banked against it. */
 export function wallMetal(L: Layout, x: number, z: number, down: ReadonlySet<string>): boolean {
-  const steel = wallHeight(L, x, z, down, true);
+  const steel = wallHeight(L, x, z, down, "steel");
   return steel > 0.3 && steel >= wallHeight(L, x, z, down) - 1e-6;
 }
 
@@ -287,7 +290,7 @@ export class SiegeWalls implements GroundModifier {
   private list: PoiPlacement[] = [];
   at(x: number, z: number, out: ModifierSample): boolean {
     let h = 0;
-    for (const p of this.near(x, z, this.list)) if (this.reaching(p, x, z)) h = Math.max(h, wallHeight(this.layout(p), x, z, this.down));
+    for (const p of this.near(x, z, this.list)) if (this.reaching(p, x, z)) h = Math.max(h, wallHeight(this.layout(p), x, z, this.down, out.skin && p.kind === "fortress" ? "sand" : "all"));
     if (h <= 0) return false;
     out.w = 0; out.berm = h; out.lift = 0; out.rough = 0;
     return true;

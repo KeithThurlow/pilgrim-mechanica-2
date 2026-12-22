@@ -15,6 +15,7 @@ import { addModifier } from "../../src/world/modifiers";
 import { SiegeWalls } from "../../src/pois/fortressGround";
 import { ringR, ringSpan } from "../../src/pois/fortress";
 import { SITE_DEFAULTS, KIND_PARAMS, buildSite } from "../../src/pois/kinds";
+import { KIT_DEFAULTS, KIT_GROUP, KIT_PARAMS, setKitLook } from "../../src/look/siegeKit";
 import { PoiDraw } from "../../src/pois/poiDraw";
 import { SalvageSim, SALVAGE_DEFAULTS, SALVAGE_PARAMS } from "../../src/pois/salvage";
 import { SalvageDraw, SALVAGE_FX_DEFAULTS, SALVAGE_FX_PARAMS } from "../../src/pois/salvageDraw";
@@ -30,6 +31,7 @@ import { Hubs, HUB_LIFE_DEFAULTS, HUB_LIFE_PARAMS } from "../../src/expedition/h
 import type { FabState } from "../../src/pois/fabricators";
 import { SwarmCamps, SWARM_CAMP_DEFAULTS } from "../../src/expedition/swarmCamps";
 import { CampField, CAMP_DEFAULTS } from "../../src/expedition/camps";
+import { LANCE_DEFAULTS } from "../../src/expedition/lances";
 import { ROBOT_DEFAULTS } from "../../src/combat/robots";
 import { ROBOT_TEAR_DEFAULTS } from "../../src/combat/robotTearFx";
 
@@ -39,7 +41,7 @@ const SEED = Number(params.get("seed") ?? 3) >>> 0;
 /** The fortress's centre: straight ahead, its outer wall a little past the wake distance. */
 const CZ = 250;
 
-const LAB_DEFAULTS = { ...POI_DEFAULTS, ...SITE_DEFAULTS, ...SALVAGE_DEFAULTS, ...SALVAGE_FX_DEFAULTS, ...FORT_LIFE_DEFAULTS, ...INFANTRY_DEFAULTS, ...BANDIT_LOOK_DEFAULTS, ...HUB_LIFE_DEFAULTS, ...SWARM_CAMP_DEFAULTS, ...CAMP_DEFAULTS, ...ROBOT_DEFAULTS, ...ROBOT_TEAR_DEFAULTS, campChance: 0 };
+const LAB_DEFAULTS = { ...KIT_DEFAULTS, ...LANCE_DEFAULTS, ...POI_DEFAULTS, ...SITE_DEFAULTS, ...SALVAGE_DEFAULTS, ...SALVAGE_FX_DEFAULTS, ...FORT_LIFE_DEFAULTS, ...INFANTRY_DEFAULTS, ...BANDIT_LOOK_DEFAULTS, ...HUB_LIFE_DEFAULTS, ...SWARM_CAMP_DEFAULTS, ...CAMP_DEFAULTS, ...ROBOT_DEFAULTS, ...ROBOT_TEAR_DEFAULTS, campChance: 0 };
 const LAYOUT_KEYS = new Set([...KIND_PARAMS.fortress, ...KIND_PARAMS.hub, ...POI_PARAMS].map((p) => p.key));
 
 let pois!: PoiField;
@@ -58,10 +60,10 @@ const lab: CombatLab<typeof LAB_DEFAULTS> = await combatLab<typeof LAB_DEFAULTS>
   id: "fortress-lab",
   title: KIND === "hub" ? "Manufacturing hub" : "Bandit fortress",
   defaults: LAB_DEFAULTS,
-  params: [...KIND_PARAMS.fortress, ...KIND_PARAMS.hub, ...FORT_LIFE_PARAMS, ...HUB_LIFE_PARAMS, ...POI_PARAMS.filter((p) => p.group === "Pads"), ...SALVAGE_PARAMS, ...SALVAGE_FX_PARAMS, ...INFANTRY_PARAMS, ...BANDIT_LOOK_PARAMS],
+  params: [...KIT_PARAMS, ...KIND_PARAMS.fortress, ...KIND_PARAMS.hub, ...FORT_LIFE_PARAMS, ...HUB_LIFE_PARAMS, ...POI_PARAMS.filter((p) => p.group === "Pads"), ...SALVAGE_PARAMS, ...SALVAGE_FX_PARAMS, ...INFANTRY_PARAMS, ...BANDIT_LOOK_PARAMS],
   topics: [
-    { id: "fortress", label: "Fortress", groups: ["Fortress: layout", "Fortress: walls", "Fortress: salvage", "Fortress: gates", "Fortress: spawners", "Fortress: towers", "Fortress: garrison", "Fortress: waves", "Fortress: mechs", "Fortress: warlord", "Pads"] },
-    { id: "hub", label: "Manufacturing hub", groups: ["Manufacturing hub: layout", "Manufacturing hub: salvage", "Manufacturing hub: fabricators", "Manufacturing hub: production", "Manufacturing hub: boss", "Pads"] },
+    { id: "fortress", label: "Fortress", groups: ["Fortress: layout", "Fortress: walls", "Fortress: salvage", "Fortress: gates", "Fortress: spawners", "Fortress: towers", "Fortress: garrison", "Fortress: waves", "Fortress: mechs", "Fortress: warlord", KIT_GROUP, "Pads"] },
+    { id: "hub", label: "Manufacturing hub", groups: ["Manufacturing hub: layout", "Manufacturing hub: salvage", "Manufacturing hub: fabricators", "Manufacturing hub: production", "Manufacturing hub: boss", KIT_GROUP, "Pads"] },
     { id: "bandits", label: "Bandits", groups: ["Fortress: garrison", "Bandits", "Bandits: guns", "Bandits: morale", "Bandits: stomp & bodies", "Bandits: dodge", "Bandits: look"] },
     { id: "salvage", label: "Salvage", groups: ["Salvage", "Salvage: look"] },
   ],
@@ -86,7 +88,7 @@ const lab: CombatLab<typeof LAB_DEFAULTS> = await combatLab<typeof LAB_DEFAULTS>
     addModifier(field, walls);
     placeIt(V);
   },
-  onChange: (k) => { if (LAYOUT_KEYS.has(k)) rebuild(); },
+  onChange: (k) => { if (k.startsWith("kit")) setKitLook(V); if (LAYOUT_KEYS.has(k)) rebuild(); },
   // The demo: stand off the nearest standing gate and shoot it down, then walk in through the gap (null: the shared demo).
   demo: () => gateDemo(),
 });
@@ -178,6 +180,7 @@ function startPose() {
   } else player.reset(0, 0, 0);
 }
 
+setKitLook(V);
 buildIt();
 startPose();
 

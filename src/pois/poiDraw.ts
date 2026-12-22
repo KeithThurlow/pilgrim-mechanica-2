@@ -1,4 +1,4 @@
-// Draws a POI site: its props merged into one vertex-coloured mesh (one draw call per POI), flat decals for scorches
+// Draws a POI site: its props merged into one mesh in the scrap kit's material (one draw call per POI; src/look/siegeKit.ts), flat decals for scorches
 // and ruts that follow the ground, and burnt raider vehicles from src/vehicles/carBody.ts. Stand-in geometry: rocks,
 // plates, struts, I-beam ribs, curved hull plates, a capsule pod; looks can be swapped without touching the sim.
 import * as THREE from "three/webgpu";
@@ -6,13 +6,19 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Ground } from "../mech/walker";
 import { CarBody } from "../vehicles/carBody";
 import type { PoiSite, PropDef, Tone } from "./site";
+import { KitGeo, KIND, PAINT, dice } from "../look/siegeKit";
 
 const TONE: Record<Tone, number> = {
   rock: 0x9c8468, rockDark: 0x7a6650, steel: 0x7a766e, hull: 0xbdb6a6, rust: 0x7d4426, dark: 0x3b3632,
-  burnt: 0x2f2b28, hazard: 0xc9961e, cloth: 0xc8743a, olive: 0x606044, scorch: 0x2a2420, rut: 0x8a7458,
+  burnt: 0x2f2b28, hazard: 0xc2922e, cloth: 0xb0764c, olive: 0x606044, scorch: 0x2a2420, rut: 0x8a7458,
 };
 
-export const POI_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, flatShading: true });
+/** Containers take the kit's faded paints; some grey ones come up slate blue. */
+const paintOf = (t: Tone, seed: number) => (t === "steel" && seed > 0.45 ? PAINT.slate : (PAINT as Partial<Record<Tone, number>>)[t] ?? TONE[t]);
+/** How far a container on the ground carries on down (m), over dips under it. */
+const SKIRT = 1.1;
+/** Tones that are metal: their boxes get welded-plate detail once they're big enough to show it. */
+const METAL = new Set<Tone>(["steel", "hull", "rust", "dark", "olive", "burnt"]);
 
 /** A soft round alpha falloff for the decals. */
 function falloff() {
@@ -41,7 +47,7 @@ function decalMats() {
   return (DECAL = { scorch: mk(TONE.scorch, 0.75), rut: mk(TONE.rut, 0.55) });
 }
 
-const e = new THREE.Euler(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
+const e = new THREE.Euler(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 
 export class PoiDraw {
   readonly group = new THREE.Group();
@@ -57,21 +63,29 @@ export class PoiDraw {
     const oy = ground.height(p.x, p.z);
     this.group.position.set(p.x, oy, p.z);
     this.group.name = p.kind;
-    const parts: THREE.BufferGeometry[] = [];
+    const kit = new KitGeo();
     for (const d of site.props) {
       if (d.shape === "disc") { if (!(d.tone === "rut" && rut?.(d))) this.decal(d, ground, oy); continue; }
-      const g = shape(d);
-      if (!g) continue;
       e.set(d.pitch, d.yaw, d.roll, "YXZ");
       q.setFromEuler(e);
-      m.compose(new THREE.Vector3(d.x - p.x, ground.height(d.x, d.z) + d.y - oy, d.z - p.z), q, one);
-      g.applyMatrix4(m);
-      parts.push(paint(g, TONE[d.tone]));
+      const floor = ground.height(d.x, d.z) - oy, y = floor + d.y, seed = dice(d.x, d.z, d.y);
+      m.compose(new THREE.Vector3(d.x - p.x, y, d.z - p.z), q, one);
+      if (d.shape === "container") {
+        // The sand it stands in: the ground as drawn here is under the walls' core, so its foot is just its own bottom.
+        const foot = y - (Math.abs(d.size[1]) / 2);
+        kit.container(m, d.size, paintOf(d.tone, seed), { seed, door: d.door, base: d.low ? foot + 0.2 : -1e3, skirt: d.low ? SKIRT : 0 });
+        continue;
+      }
+      if (d.shape === "box") {
+        const big = Math.max(...d.size) > 1.1, kind = d.tone === "hazard" ? KIND.HAZARD : big && METAL.has(d.tone) ? KIND.PLATE : KIND.BLOCK;
+        kit.box(m, d.size, TONE[d.tone], kind, { seed, base: floor });
+        continue;
+      }
+      const g = shape(d);
+      if (g) kit.shape(g, m, TONE[d.tone], { seed, base: d.shape === "rock" ? undefined : floor, kind: d.shape === "cloth" ? KIND.CLOTH : KIND.PLAIN });
     }
-    if (parts.length) {
-      const mesh = new THREE.Mesh(mergeGeometries(parts, false)!, POI_MAT);
-      parts.forEach((g) => g.dispose());
-      mesh.castShadow = true; mesh.receiveShadow = true;
+    if (!kit.empty) {
+      const mesh = kit.mesh();
       this.group.add(mesh);
       this.meshes.push(mesh);
     }
@@ -116,7 +130,6 @@ export class PoiDraw {
 function shape(d: PropDef): THREE.BufferGeometry | null {
   const [sx, sy, sz] = d.size;
   switch (d.shape) {
-    case "box": return new THREE.BoxGeometry(sx, sy, sz);
     case "cyl": return new THREE.CylinderGeometry(sx, sx, sy, 8);
     case "cone": return new THREE.ConeGeometry(sx, sy, 10);
     case "pod": return new THREE.CapsuleGeometry(sx, Math.max(0.1, sy - 2 * sx), 4, 12);
@@ -164,18 +177,4 @@ function shape(d: PropDef): THREE.BufferGeometry | null {
     }
     default: return null;
   }
-}
-
-/** Non-indexed, positions + normals + one colour, ready to merge. */
-function paint(g: THREE.BufferGeometry, color: number) {
-  const ng = g.index ? g.toNonIndexed() : g;
-  if (ng !== g) g.dispose();
-  for (const k of Object.keys(ng.attributes)) if (k !== "position" && k !== "normal") ng.deleteAttribute(k);
-  if (!ng.getAttribute("normal")) ng.computeVertexNormals();
-  const n = ng.getAttribute("position").count, col = new Float32Array(n * 3);
-  c.setHex(color);
-  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-  ng.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  ng.clearGroups();
-  return ng;
 }

@@ -7,6 +7,7 @@ import { rng, type PoiPlacement } from "../world/pois";
 /** Stand-in prop shapes the drawer knows (src/pois/poiDraw.ts). */
 export type PropShape =
   | "rock"      // a lumpy boulder (stretched dodecahedron)
+  | "container" // a shipping container, long along its longest side (door: the end with the doors)
   | "box"       // a plain block: plates, crates, chunks
   | "cyl"       // a cylinder along its local y: struts, pipes, rams, tanks
   | "pod"       // a capsule along local y: the supply pod's shell
@@ -26,6 +27,9 @@ export interface PropDef {
   yaw: number; pitch: number; roll: number;
   size: [number, number, number];
   tone: Tone;
+  /** container: which end has the doors (+1, -1 along its length; 0 or none: plain ends), and whether it stands on the ground. */
+  door?: -1 | 0 | 1;
+  low?: boolean;
 }
 
 export interface VehicleWreck {

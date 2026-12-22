@@ -7,9 +7,11 @@ import { groundColour } from "./groundColour";
 
 /** One ground vertex at (x, z): the sample into s, the normal into nn, the colour into tmp (as the chunks build it). */
 export function groundVertex(field: DuneField, x: number, z: number, s: GroundSample, nn: number[], tmp: Color) {
+  field.skin = true;
   field.sample(x, z, s);
   field.normal(x, z, nn);
   groundColour(field, x, z, s, tmp);
+  field.skin = false;
 }
 
 /**
@@ -32,11 +34,13 @@ export function groundVertexCached(f: DuneField, B: Float32Array, i: number, x: 
   if (B[o] !== B[o]) {
     const dents = f.dents;
     f.dents = null;
+    f.skin = true;
     const q = f.sample(x, z, sb);
     B[o] = q.h; B[o + 9] = q.crest; B[o + 10] = q.flat; B[o + 11] = q.wr ?? 0; B[o + 12] = q.ws ?? 0; B[o + 13] = q.rock ?? 0;
     B[o + 1] = f.height(x + E, z); B[o + 2] = f.height(x - E, z); B[o + 3] = f.height(x, z + E); B[o + 4] = f.height(x, z - E);
     B[o + 5] = f.height(x + WIDE_E, z); B[o + 6] = f.height(x - WIDE_E, z); B[o + 7] = f.height(x, z + WIDE_E); B[o + 8] = f.height(x, z - WIDE_E);
     f.dents = dents;
+    f.skin = false;
   }
   const D = f.dents, at = (px: number, pz: number) => (D ? D.at(px, pz) : 0);
   s.h = B[o] + at(x, z); s.crest = B[o + 9]; s.flat = B[o + 10]; s.wr = B[o + 11]; s.ws = B[o + 12]; s.rock = B[o + 13];
