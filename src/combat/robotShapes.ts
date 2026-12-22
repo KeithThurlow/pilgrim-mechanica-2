@@ -1,4 +1,5 @@
-// Stand-in geometry for the robots, built in code (Keith 2026-11-01, restyled from the yellow construction look:
+// The robots' shared shapes and the big walker's geometry, built in code (the small and medium ones' models:
+// robotModels/). Keith's look (Keith 2026-11-01, restyled from the yellow construction look:
 // "sci-fi modern tech ... white is the key plate feature, typically cylindrical in shape, mechanical aspects still
 // squarish, pipes and things dangling"). White plates over dark grey mechanical bits; red eyes for seeking, blue for
 // the weapons (lamps and beams are drawn apart, lit). Each body is one merged geometry (× its size, origin at the
@@ -6,17 +7,11 @@
 // by robotsDraw.ts (procedural sway, no physics).
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { HUB_R, HUB_H, MID_SPEC, BIG_SPEC, MID_SAW_Z, MID_SAW_X, MID_SAW_Y, MID_BODY_H, BIG_BODY_H, QUAD_TURRET_Y, QUAD_GUN_X } from "./robotLegs";
+import { BIG_SPEC, BIG_BODY_H } from "./robotLegs";
+import { ROBOT_PALETTE } from "./robotPalette";
 import { BIG_CORE_Y, BIG_CORE_R } from "./robotWeakPoints";
 
-/**
- * The robots' shared palette (also for the humanoid and strider robots in their own files): plate white, a dimmer
- * plate for panel bands, dark grey joints and mechanics, darker still for vents and lenses, red seeker eyes, the blue
- * weapon glow and its white-blue core.
- */
-export const ROBOT_PALETTE = {
-  plate: 0xe8e6e0, plateDim: 0xc8c6c0, joint: 0x3a3d42, dark: 0x22252a, seek: 0xff2a1a, beam: 0x3aa8ff, beamCore: 0xd8f4ff,
-} as const;
+export { ROBOT_PALETTE };
 export const WHITE = ROBOT_PALETTE.plate, WHITE_DIM = ROBOT_PALETTE.plateDim, JOINT = ROBOT_PALETTE.joint, DARK = ROBOT_PALETTE.dark;
 export const GLASS = 0x141a20, CHROME = 0xcfd3d6, STEEL = 0x8d9296;
 /** Ragdoll colours per kind (small, medium, big): body, legs. */
@@ -138,118 +133,6 @@ function pod(r: number, len: number, sides = 10, nose = 0.55, tail = 0.45): THRE
   const g = new THREE.LatheGeometry(pts, sides);
   g.rotateX(Math.PI / 2);
   return g;
-}
-
-/**
- * Small scuttler (× size): a mite. A white cylindrical abdomen behind, a narrower thorax over the dark hip block the
- * legs grip, a small squarish head in front with mandibles (the red eye is drawn apart), a dark spine plate down the
- * back and two short antennae.
- */
-export function smallBodyGeometry(): THREE.BufferGeometry {
-  const R = HUB_R, H = HUB_H, k = new Kit();
-  k.add(pod(R * 0.62, R * 1.45, 8), WHITE, 0, H * 0.12, -R * 0.42, -0.12, 0, 0, 0.05);
-  k.cyl(R * 0.64, R * 0.1, JOINT, 0, H * 0.12, -R * 0.42, Math.PI / 2, 0, 0, 8);
-  k.box(R * 0.32, R * 0.12, R * 1.0, DARK, 0, H * 0.12 + R * 0.6, -R * 0.45, -0.12, 0, 0);
-  k.add(pod(R * 0.42, R * 0.7, 8, 0.4, 0.4), WHITE_DIM, 0, H * 0.1, R * 0.35, 0, 0, 0, 0.05);
-  k.box(R * 1.0, H * 0.45, R * 0.6, JOINT, 0, -H * 0.15, R * 0.05);
-  k.box(R * 0.5, R * 0.36, R * 0.38, WHITE, 0, H * 0.18, R * 0.8);
-  k.box(R * 0.52, R * 0.08, R * 0.3, DARK, 0, H * 0.22, R * 0.84);
-  k.box(R * 0.1, R * 0.08, R * 0.32, JOINT, R * 0.14, -H * 0.05, R * 1.05, 0, -0.35, 0).box(R * 0.1, R * 0.08, R * 0.32, JOINT, -R * 0.14, -H * 0.05, R * 1.05, 0, 0.35, 0);
-  k.box(R * 0.04, R * 0.04, R * 0.5, DARK, R * 0.12, H * 0.45, R * 1.05, -0.6, -0.3, 0).box(R * 0.04, R * 0.04, R * 0.5, DARK, -R * 0.12, H * 0.45, R * 1.05, -0.6, 0.3, 0);
-  return k.build(-H * 0.6, H * 0.4, 0.12);
-}
-
-/**
- * Small quad (× size; Keith's "small quad" ref): a rounded white hull high on its four legs, a dark visor band across
- * the front (red eyes drawn apart), a dark mechanical core and hip housings underneath, a slug gun on the left, the
- * cutter arm on the right (its blue disc drawn apart so it can spin), an antenna mast at the back.
- */
-export function midBodyGeometry(): THREE.BufferGeometry {
-  const k = new Kit(), H = MID_BODY_H;
-  const shell = [[0, -H * 0.42], [0.25, -H * 0.42], [0.31, -H * 0.2], [0.32, H * 0.1], [0.28, H * 0.4], [0.18, H * 0.62], [0, H * 0.68]].map(([x, y]) => new THREE.Vector2(x, y));
-  k.add(new THREE.LatheGeometry(shell, 12).scale(1, 1, 1.18), WHITE, 0, H * 0.25, -0.02, 0, 0, 0, 0.04);
-  k.add(new THREE.CylinderGeometry(0.325, 0.325, H * 0.22, 12, 1, true, -1.1, 2.2).scale(1, 1, 1.18), GLASS, 0, H * 0.32, -0.02);
-  k.box(0.44, 0.1, 0.44, JOINT, 0, -MID_SPEC.hipDrop, 0);
-  for (const a of MID_SPEC.angles) k.box(0.12, 0.12, 0.12, DARK, Math.sin(a) * MID_SPEC.hipR, -MID_SPEC.hipDrop, Math.cos(a) * MID_SPEC.hipR);
-  k.box(0.18, 0.08, 0.16, JOINT, 0, -H * 0.1, -0.3);
-  // Slug gun under the visor, left.
-  k.cyl(0.028, 0.26, DARK, 0.15, -0.0, 0.42, Math.PI / 2, 0, 0, 6).box(0.08, 0.08, 0.12, JOINT, 0.15, 0, 0.3);
-  // Cutter arm, right: a square arm to the disc's hub and a motor block.
-  k.box(0.07, 0.07, MID_SAW_Z - 0.28, JOINT, MID_SAW_X, MID_SAW_Y, 0.28 + (MID_SAW_Z - 0.28) / 2);
-  k.box(0.1, 0.1, 0.1, DARK, MID_SAW_X + 0.06, MID_SAW_Y, MID_SAW_Z);
-  // Antenna mast, back left, a box at its foot.
-  k.box(0.07, 0.06, 0.07, DARK, 0.17, H * 0.7, -0.16).cyl(0.008, 0.34, DARK, 0.17, H * 0.7 + 0.17, -0.16, 0, 0, 0, 5);
-  return k.build(-H * 0.6, H * 0.3, 0.12);
-}
-
-/**
- * Weapon quad body (× size; Keith's "medium quad bots with weapons" ref, Keith 2026-11-01: "a thorax, a turret with the
- * weapons mounted on the side on top, and a small abdomen behind"). A low white thorax on the dark hip block the legs
- * grip, a jointed neck, a white turret drum on top with a squarish sensor block at its front (red eyes drawn apart) and
- * trunnions out to where the weapons hang on its sides (quadWeaponGeometry), and a small white abdomen tipped up behind.
- */
-export function quadBodyGeometry(): THREE.BufferGeometry {
-  const k = new Kit(), H = MID_BODY_H, T = QUAD_TURRET_Y;
-  // Thorax: a squat rounded shell over the hips, a dark band round its waist.
-  const shell = [[0, -H * 0.3], [0.26, -H * 0.3], [0.31, -H * 0.1], [0.3, H * 0.2], [0.22, H * 0.42], [0, H * 0.48]].map(([x, y]) => new THREE.Vector2(x, y));
-  k.add(new THREE.LatheGeometry(shell, 14).scale(1, 1, 1.12), WHITE, 0, 0, 0.02, 0, 0, 0, 0.04);
-  k.cyl(0.315, H * 0.1, JOINT, 0, -H * 0.12, 0.02, 0, 0, 0, 14);
-  k.box(0.44, 0.1, 0.44, JOINT, 0, -MID_SPEC.hipDrop, 0);
-  for (const a of MID_SPEC.angles) k.box(0.13, 0.13, 0.13, DARK, Math.sin(a) * MID_SPEC.hipR, -MID_SPEC.hipDrop, Math.cos(a) * MID_SPEC.hipR);
-  // Neck: a dark ring the turret turns on.
-  k.cyl(0.15, T - H * 0.5, JOINT, 0, (T + H * 0.4) / 2, 0, 0, 0, 0, 12).cyl(0.2, 0.025, DARK, 0, H * 0.5, 0, 0, 0, 0, 14);
-  // Abdomen: a small white pod behind, tipped up, a dark band and a stub joining it to the thorax.
-  k.box(0.1, 0.08, 0.14, JOINT, 0, H * 0.05, -0.3, -0.3, 0, 0);
-  k.add(pod(0.15, 0.4, 10), WHITE, 0, H * 0.3, -0.5, -0.35, 0, 0, 0.05);
-  k.cyl(0.155, 0.04, JOINT, 0, H * 0.25, -0.44, Math.PI / 2 - 0.35, 0, 0, 10);
-  k.box(0.06, 0.03, 0.22, DARK, 0, H * 0.3 + 0.15, -0.52, -0.35, 0, 0);
-  return k.build(-H * 0.6, T + 0.12, 0.12);
-}
-
-/**
- * A weapon quad's turret (× size), drawn apart so it swivels on its own (Keith 2026-11-01): a white drum about the body's
- * axis, a capped top with a dark hatch, a sensor block at the front with its glass slit (red eyes drawn apart),
- * trunnions out to the weapons either side (quadWeaponGeometry turns with it).
- */
-export function quadTurretGeometry(): THREE.BufferGeometry {
-  const k = new Kit(), H = MID_BODY_H, T = QUAD_TURRET_Y;
-  k.cyl(0.2, 0.16, WHITE, 0, T, 0, 0, 0, 0, 16).cyl(0.205, 0.03, JOINT, 0, T - 0.06, 0, 0, 0, 0, 16);
-  k.cyl(0.16, 0.03, WHITE_DIM, 0, T + 0.095, 0, 0, 0, 0, 16).box(0.1, 0.02, 0.12, DARK, 0, T + 0.115, -0.04);
-  k.box(0.18, 0.12, 0.14, WHITE, 0, T + 0.01, 0.2).box(0.185, 0.04, 0.08, GLASS, 0, T + 0.03, 0.24);
-  for (const x of [QUAD_GUN_X - 0.1, -(QUAD_GUN_X - 0.1)]) k.box(0.12, 0.07, 0.09, JOINT, x, T, 0.02);
-  return k.build(-H * 0.6, T + 0.12, 0.12);
-}
-
-/** A weapon quad's pair of weapons (× size), by Q_* index, on the turret's sides: minigun pods, rocket pods, a laser, a rail gun. */
-export function quadWeaponGeometry(w: number): THREE.BufferGeometry {
-  const k = new Kit(), y = QUAD_TURRET_Y, X = QUAD_GUN_X;
-  const pod = (x: number) => {
-    if (w === 0) {
-      // Minigun: a white housing and a cluster of six barrels.
-      k.box(0.13, 0.13, 0.2, WHITE, x, y, 0.12).box(0.135, 0.04, 0.12, JOINT, x, y + 0.045, 0.12);
-      for (let b = 0; b < 6; b++) { const a = (b / 6) * Math.PI * 2; k.cyl(0.012, 0.3, DARK, x + Math.cos(a) * 0.032, y + Math.sin(a) * 0.032, 0.36, Math.PI / 2, 0, 0, 5); }
-      k.cyl(0.05, 0.03, JOINT, x, y, 0.44, Math.PI / 2, 0, 0, 8);
-    } else if (w === 1) {
-      // Rockets: a box pod, four dark tubes in its face.
-      k.box(0.17, 0.17, 0.26, WHITE, x, y + 0.02, 0.14).box(0.175, 0.03, 0.27, JOINT, x, y - 0.05, 0.14);
-      for (let b = 0; b < 4; b++) k.cyl(0.028, 0.02, DARK, x + (b & 1 ? 0.04 : -0.04), y + 0.02 + (b & 2 ? 0.04 : -0.04), 0.275, Math.PI / 2, 0, 0, 8);
-    }
-  };
-  if (w <= 1) { pod(X); pod(-X); }
-  else {
-    // The main gun on the right (the beam leaves at x -X, z 0.62), a sensor box on the left.
-    k.box(0.14, 0.14, 0.22, WHITE, -X, y, 0.1);
-    if (w === 2) {
-      // Laser: a long white barrel with dark rings, the lens at its tip (glows, drawn apart).
-      k.cyl(0.035, 0.42, WHITE_DIM, -X, y, 0.4, Math.PI / 2, 0, 0, 8);
-      for (const z of [0.3, 0.42, 0.54]) k.cyl(0.045, 0.025, JOINT, -X, y, z, Math.PI / 2, 0, 0, 8);
-    } else {
-      // Rail: two flat dark rails either side of a slot, a white yoke at their root.
-      k.box(0.03, 0.09, 0.46, DARK, -X + 0.04, y, 0.42).box(0.03, 0.09, 0.46, DARK, -X - 0.04, y, 0.42).box(0.12, 0.03, 0.08, WHITE, -X, y + 0.06, 0.25);
-    }
-    k.box(0.1, 0.1, 0.12, JOINT, X - 0.02, y + 0.02, 0.08).cyl(0.03, 0.02, GLASS, X - 0.02, y + 0.02, 0.145, Math.PI / 2, 0, 0, 8);
-  }
-  return k.build(-1, 1, 0.1);
 }
 
 /** The medium walker's cutter (× size): a toothed disc of radius 1, upright (spins about X), drawn lit in blue. */
