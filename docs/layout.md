@@ -17,7 +17,7 @@ src/world/              noise, terrain (the dune height function), chunks (strea
                         with moving frames, for anyone on foot)
 src/core/isoCamera.ts   the high isometric game camera
 src/mech/               walker (leg sim), upper (torso and guns sim), walkerTuning, legTypes (leg archetypes), rampart (model rig), walkerBody (stand-in)
-src/look/               toon (unit materials, optional cel bands, ink outlines)
+src/look/               toon (unit materials, optional cel bands, ink outlines), modelKit (enemy and vehicle models built in code: painted, shaded, merged)
 src/audio/              synth (procedural sounds), sfx (player), minigunAudio
 src/fx/                 dust (sim) + dustDraw, dents (GPU dent layer) + dentRule + groundMarks (every mark on the ground),
                         minigun (tracers, flash, hits, casings),
@@ -38,7 +38,7 @@ src/convoy/             route (heading + flattened road), safeZone (enemies stee
 src/vehicles/           car (vehicle sim), carBody (raider vehicles: boxes, or the kind's model), carModels (models by kind: public/models/vehicles/)
 src/combat/             warband (raider vehicles and bandit mechs) + partyBus (the bus's drops), infantry (bandit swarm) + infantryDraw, infantryTarget,
                         banditVat + banditAnim (Vanguard on a baked vertex animation texture; baker in tools/mixamo/),
-                        robots (scrappers, cutters, excavators; its arrays are ECS columns: robotWorld) + robotLegs, robotShapes, robotsDraw, robotTarget, robotTearFx,
+                        robots (scrappers, cutters, excavators; its arrays are ECS columns: robotWorld) + robotLegs, robotShapes, robotPalette, robotModels/ (each model), robotsDraw, robotTarget, robotTearFx,
                         crusher (the heavy crab quad: a sucking turbine maw, pincers, eats salvage) + crusherBody, crusherTarget, crusherFx, crusherField (glue),
                         rivalAi (a rival mech's brain: a view in, the player's commands out) + rivalKit (rolled rival loadouts,
                         the kit as the AI sees it), duelThreats (weapons in the air as threats), duelScore, duelSim (headless duel)
