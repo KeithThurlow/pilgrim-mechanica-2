@@ -53,7 +53,7 @@ export class BusMusic {
     let l = this.loops.get(bus);
     if (!playing) { if (l) { this.sfx.stopLoop(l); this.loops.delete(bus); } return; }
     if (!this.sfx.running) return;
-    if (!l) { l = this.sfx.startSoundLoop(NAME, Math.random()) ?? undefined; if (!l) return; this.loops.set(bus, l); }
+    if (!l || l.ended) { l = this.sfx.startSoundLoop(NAME, Math.random()) ?? undefined; if (!l) return; this.loops.set(bus, l); }
     this.sfx.setSoundLoop(l, NAME, at, this.level() / (1 + (dist / 35) ** 2));
   }
 

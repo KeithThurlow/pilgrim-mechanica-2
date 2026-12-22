@@ -48,7 +48,7 @@ export class MinigunAudio {
       if (!trigger && vo.wasTrigger[i] && g.spin > 0.2) sfx.play("spinDown", muzzles[i], 1, 1 + (i ? -0.04 : 0.04), false);
       vo.wasTrigger[i] = trigger;
 
-      vo.loops[i] ??= sfx.startLoop("growl", i * 0.37 + 0.11);
+      if (!vo.loops[i] || vo.loops[i]!.ended) vo.loops[i] = sfx.startLoop("growl", i * 0.37 + 0.11);
       const want = g.firing ? 0.6 + 0.4 * g.spin : 0;
       vo.level[i] = (vo.level[i] ?? 0) + (want - (vo.level[i] ?? 0)) * Math.min(1, dt * (g.firing ? 30 : 12));
       const pitch = (0.7 + 0.35 * g.spin) * (1 + (g.side === 1 ? -0.5 : 0.5) * detune);
