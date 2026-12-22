@@ -10,7 +10,7 @@ The index: read this first, then only the entries you need. How to keep it: rule
 
 ## Systems
 
-**[Core: loop, ECS, worker, tools](docs/systems/core.md)**: ECS core · Lab core · Topics and selection · Report box · Game camera · Sim worker · Checks · Stress lab · Effects budget · Assets
+**[Core: loop, ECS, worker, tools](docs/systems/core.md)**: ECS core · Lab core · Topics and selection · Report box · Game camera · Sim worker · Checks · Smoke check · Stress lab · Effects budget · Assets
 
 **[World: terrain, light, ground marks](docs/systems/world.md)**: Terrain · Desert light · Ground dents · Craters · Red-hot sand · Dust · GPU particles · Blast waves
 

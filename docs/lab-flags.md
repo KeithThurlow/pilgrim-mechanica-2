@@ -2,6 +2,7 @@
 
 Moved out of `CLAUDE.md` on 2026-12-22 (it is loaded into every session). Add a new flag here in the same commit.
 
+- Every lab: `?strict` reports tuning values that are read but were never set (`src/core/strictValues.ts`).
 - Every lab: the sims run on a fixed 30 Hz game tick (`src/core/clock.ts`, Keith 2026-11-08, was 60; `?tick=60` or 120 to try another rate): the camera and effects move every drawn frame, mechs, vehicles, robots and infantry are drawn between ticks (the HUD's `clock` line). `?dt=seconds` makes every drawn frame advance that much time (headless shots). `?webgl` forces WebGL 2. `?set=key:value,key:value` overrides any tuning value for that page load
   (not saved), e.g. `?set=sunAzimuth:120,height:12`. `?norender` runs the ticks without drawing (headless CPU timing; no GPU dent layer or GPU effects either). `?syncshaders`: new shaders build in the frame (three's old way, freezes while the driver compiles) instead of in the background (`src/core/asyncShaders.ts`).
   The HUD shows only the frame and the top CPU stages; `` ` `` (or a click) opens its details. `window.__hud()` dumps it all

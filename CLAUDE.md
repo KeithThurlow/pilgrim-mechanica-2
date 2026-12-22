@@ -100,6 +100,9 @@ desert look direction. What came from where: `docs/decisions.md`.
 
 - `npm run dev`: dev server with hot reload, opens the lab hub. `npm run check`: typecheck. `npm test`: headless checks (every `tools/*-check.ts`, found by itself, side by side on all cores;
   output only for failures, `npm test -- --verbose` for all, `npm test -- duel fortress` for some, `npm run test:serial` one at a time).
+- `npm run smoke`: opens every lab and the convoy lab's main situations in a headless browser and fails on any error, missing
+  file or tuning value nobody set (about 4 minutes; `-- --quick` eight pages; `-- convoy duel` some; `-- --draw` renders
+  too). Before merging: `--quick`, or the labs you touched. The checks can't see a broken page; this can.
 - `npm run build`: typecheck + production build to `dist/`. `npm run shots`: screenshots of the labs into `shots/`
   (needs a build; `npx playwright install chromium` once, or `CHROME=<path>` for an installed one).
 - `npm run icons`: inventory pictures rendered from the item models into `public/icons/` and `src/ui/iconList.ts`

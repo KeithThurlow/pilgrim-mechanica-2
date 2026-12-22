@@ -120,6 +120,7 @@ import { bayScreen, loadBay, saveBay, saveOnLeave, type BayState } from "../../s
 import { convoyShop } from "../../src/ui/convoyShop";
 import { VITALS_DEFAULTS, VITALS_PARAMS, vitalsHud } from "../../src/ui/vitalsHud";
 import { DOLL_DEFAULTS, DOLL_PARAMS, mechDollHud, partsFromHull } from "../../src/ui/mechDoll";
+import { strictValues } from "../../src/core/strictValues";
 import { GRID_DEFAULTS, GRID_PARAMS } from "../../src/items/grid";
 import { GRID_SIZE_DEFAULTS, GRID_SIZE_PARAMS } from "../../src/items/gridSize";
 import { inventoryScreen } from "../../src/ui/inventory";
@@ -138,7 +139,7 @@ import { applyLoadout } from "../../src/game/loadoutApply";
 const app = await createApp(document.getElementById("view")!);
 const { scene, camera, params } = app;
 const canvas = app.renderer.domElement;
-const V = {
+const V = strictValues({
   // The summoner's units first (their counts come from the fitted summoner gear; src/summon/gear.ts).
   ...SUMMON_DEFAULTS,
   ...WALKER_DEFAULTS, ...UPPER_DEFAULTS, ...MINIGUN_FX_DEFAULTS, ...SFX_DEFAULTS, ...TOON_DEFAULTS, ...ISO_DEFAULTS,
@@ -149,7 +150,7 @@ const V = {
   radius: 5, shadowBox: 60,
   // The convoy lab runs the day (Keith 2026-10-28); the other labs hold a fixed noon unless ?time= is given.
   dayCycle: 1, dayRun: 1, timeOfDay: 16,
-};
+}, "the game's values");
 // No summoner gear until the loadout says so (the summoner lab's defaults would put drones and a swarm on every mech).
 Object.assign(V, { repCount: 0, droneCount: 0, swarmCount: 0, compCount: 0 });
 const DEFAULTS = { ...V };
