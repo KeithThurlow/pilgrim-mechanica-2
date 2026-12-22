@@ -17,7 +17,7 @@ import type { WeaponValues } from "../weapons/tuning";
 import type { RampartBody } from "../mech/rampart";
 import type { ToonLook } from "../look/toon";
 import { RivalAi, RIVAL_AI_DEFAULTS, RIVAL_LEVELS, type RivalAiValues, type RivalLevel } from "../combat/rivalAi";
-import { kitOf, rollRivalLoadout, type KitWeapon } from "../combat/rivalKit";
+import { kitOf, preferredRange, rollRivalLoadout, type KitWeapon } from "../combat/rivalKit";
 import { ThreatIds, duelView, threatsFrom } from "../combat/duelThreats";
 import { strictValues } from "../core/strictValues";
 import { resolve, LOADOUT_DEFAULTS } from "../items/loadout";
@@ -41,7 +41,7 @@ export interface RivalSetup {
   playerLevel?: () => number;
 }
 
-export type FieldRivalValues = MechUnitValues & WeaponValues & LootValues & typeof LOADOUT_DEFAULTS & { rivalBareDashCharges: number; dashCharges: number; hitRadius: number };
+export type FieldRivalValues = MechUnitValues & WeaponValues & LootValues & typeof LOADOUT_DEFAULTS & { rivalBareDashCharges: number; dashCharges: number; hitRadius: number; lanceRange: number; lanceFire: number };
 
 export interface RivalPut {
   /** Seeds its loadout and its brain. */
@@ -138,6 +138,10 @@ export class FieldRival {
     applyLoadout(unit, r);
     unit.hullOverride = Math.round(r.values.hull * o.hull);
     this.kit = kitOf(r, v);
+    // Out in the field it fights where the player can see and hit it (2026-12-22): with 70 m rockets it used to follow a
+    // walking mech from 60-80 m, off the screen at the usual zoom and past a minigun's 45 m, hitting it all the way.
+    if (v.lanceFire > 0) for (const k of this.kit) k.range = Math.min(k.range, v.lanceFire);
+    if (v.lanceRange > 0) v.aiRange = Math.min(v.lanceRange, preferredRange(this.kit, v.aiSwordPull));
     this.fit = r;
     this.fitSummons(r);
     unit.reset(o.x, o.z, o.face);
