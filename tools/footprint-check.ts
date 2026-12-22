@@ -12,7 +12,7 @@ import { bakeDiscFoot, footSdf, shapeBermRatio, TILE, type FootShape } from "../
 import { splat, SURFACE_IDS, type Brush } from "../src/fx/dentRule";
 import { DENT_DEFAULTS } from "../src/fx/dents";
 import { AVAILABLE_LOOKS } from "../src/items/item";
-import { bucketGeometry } from "../src/combat/robotShapes";
+import { excavatorFoot } from "../src/combat/robotModels/excavator";
 
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${msg}`); if (!cond) fails++; };
@@ -86,7 +86,7 @@ if (rampart) {
 
 // --- robot feet
 {
-  const g = bucketGeometry();
+  const g = excavatorFoot();
   const s = bakeFootFromGeometry("check-bucket", g, new THREE.Vector3(), 1);
   ok(!!s, "the robot bucket bakes");
   if (s) {

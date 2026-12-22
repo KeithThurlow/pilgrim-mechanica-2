@@ -66,8 +66,8 @@ function flipFrom(P: Piece, t0: number) {
   }
 }
 
-/** Triangulate a planar ring (any simple polygon) as a cap. */
-function cap(P: Piece, ring: V3[], sec: Section, tone: number) {
+/** Triangulate a planar ring (any simple polygon) as a cap; flip: facing back along the run (its first ring). */
+function cap(P: Piece, ring: V3[], sec: Section, tone: number, flip = false) {
   if (ring.length < 3) return;
   // Newell normal and a basis on the ring's plane.
   const n = v();
@@ -82,7 +82,7 @@ function cap(P: Piece, ring: V3[], sec: Section, tone: number) {
   const w = n.clone().cross(u);
   const pts = ring.map((p) => new THREE.Vector2(p.dot(u), p.dot(w)));
   const tris = THREE.ShapeUtils.triangulateShape(pts, []);
-  for (const [a, b, c] of tris) P.tri(ring[a], ring[b], ring[c], sec, tone);
+  for (const [a, b, c] of tris) { if (flip) P.tri(ring[a], ring[c], ring[b], sec, tone); else P.tri(ring[a], ring[b], ring[c], sec, tone); }
 }
 
 export interface PrimOpts {
@@ -110,7 +110,7 @@ export function prim(P: Piece, rings: V3[][], sec: Section, o: PrimOpts = {}) {
     }
   }
   if ((o.caps ?? true) && !o.closed) {
-    cap(P, rings[0], o.secs ? o.secs[0] : sec, tone);
+    cap(P, rings[0], o.secs ? o.secs[0] : sec, tone, true);
     cap(P, rings[rings.length - 1], o.secs ? o.secs[o.secs.length - 1] : sec, tone);
   }
   if (volume(P, t0) < 0) flipFrom(P, t0);

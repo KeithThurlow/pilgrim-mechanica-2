@@ -20,7 +20,7 @@ The index: read this first, then only the entries you need. How to keep it: rule
 
 **[Loadout, loot and inventory](docs/systems/items.md)**: Loadout · Inventory and cargo · Inventory pictures · Loot · Mech salvage · Summoner
 
-**[Enemies and fights](docs/systems/enemies.md)**: Battlefield · Robot swarm · Humanoid robots · Striders · Crushers · Bandit swarm · War band · Vehicles · Bandit mechs in the field · Factions and fights · Duel (rival mech) · Death physics
+**[Enemies and fights](docs/systems/enemies.md)**: Battlefield · Robot swarm · Enemy models · Humanoid robots · Striders · Crushers · Bandit swarm · War band · Vehicles · Bandit mechs in the field · Factions and fights · Duel (rival mech) · Death physics
 
 **[Convoy](docs/systems/convoy.md)**: Convoy · Plough and wake · Convoy defence · Helipad airlift
 
