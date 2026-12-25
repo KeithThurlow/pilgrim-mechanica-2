@@ -15,6 +15,8 @@ export const BIOME_DEFAULTS = {
   shallowsShare: 0.7,
   /** -1: the biome map; 0, 1, 2: everywhere desert, rocky or shallows (for tuning one in the labs). */
   biomeOnly: -1,
+  /** 1: the region round the world's origin is always desert (the game sets it: the convoy starts there). */
+  biomeStartDesert: 0,
 };
 export type BiomeValues = typeof BIOME_DEFAULTS;
 
@@ -27,10 +29,24 @@ export const BIOME_PARAMS: Param[] = [
   { key: "desertShare", label: "Desert share", min: 0, max: 3, step: 0.05, group: G, onRelease: true },
   { key: "rockyShare", label: "Rocky share", min: 0, max: 3, step: 0.05, group: G, onRelease: true },
   { key: "shallowsShare", label: "Shallows share", min: 0, max: 3, step: 0.05, group: G, onRelease: true },
+  { key: "biomeStartDesert", label: "Start in the desert (0/1)", min: 0, max: 1, step: 1, group: G, tip: "The region round the origin, where the convoy starts, is always desert", onRelease: true },
   { key: "biomeOnly", label: "Only one biome (-1 map, 0 desert, 1 rocky, 2 shallows)", min: -1, max: 2, step: 1, group: G, onRelease: true },
 ];
 
 export const DESERT = 0, ROCKY = 1, SHALLOWS = 2;
+
+export const BIOME_NAMES = ["desert", "rocky", "shallows"] as const;
+
+/** One biome region: a cell of the jittered grid (stable id `i,j`), its biome and a name made from its hash. */
+export interface BiomeRegion { id: string; i: number; j: number; kind: number; name: string }
+
+// Region names (2026-12-25, Claude's): a word for the place and one for the kind of ground, picked by the cell's hash.
+const NAME_A = ["Ochre", "Ash", "Rust", "Bone", "Copper", "Salt", "Cinder", "Amber", "Iron", "Pale", "Ember", "Grey", "Umber", "Glass", "Hollow", "Red"];
+const NAME_B: string[][] = [
+  ["Sea", "Drift", "Waste", "Reach", "Barrens", "Expanse", "Dunes", "Sands"],
+  ["Steps", "Shelf", "Teeth", "Mesas", "Spine", "Scarp", "Crags", "Bluffs"],
+  ["Flats", "Mire", "Shoals", "Lagoon", "Marsh", "Sound", "Bars", "Mere"],
+];
 
 /** Weights of each biome at a point; they always add up to 1. */
 export interface BiomeWeights { desert: number; rocky: number; shallows: number }
@@ -48,12 +64,49 @@ export class BiomeMap {
   private ds = new Float64Array(9);
   private ks = new Uint8Array(9);
 
-  constructor(public v: BiomeValues, seed: number) { this.n = new Noise2(seed * 31 + 5); this.seed = seed; }
+  /** The cell whose region holds the origin (forced desert with biomeStartDesert). */
+  private start = { i: 0, j: 0 };
 
-  reseed(seed: number) { if (seed !== this.seed) { this.n = new Noise2(seed * 31 + 5); this.seed = seed; } }
+  constructor(public v: BiomeValues, seed: number) { this.n = new Noise2(seed * 31 + 5); this.seed = seed; this.findStart(); }
+
+  reseed(seed: number) { if (seed !== this.seed) { this.n = new Noise2(seed * 31 + 5); this.seed = seed; } this.findStart(); }
+
+  private findStart() { const r = this.nearest(0, 0); this.start = { i: r.i, j: r.j }; }
+
+  /** The warped lookup point and the nearest region centre's cell (no kinds: safe before `start` is known). */
+  private nearest(x: number, z: number) {
+    const v = this.v, S = v.biomeSize, n = this.n;
+    let px = x + v.biomeWarp * S * 0.5 * n.fbm(x / (S * 0.8) + 3.1, z / (S * 0.8) - 1.7, 2);
+    let pz = z + v.biomeWarp * S * 0.5 * n.fbm(x / (S * 0.8) - 8.3, z / (S * 0.8) + 4.4, 2);
+    if (v.biomeEdgeWiggle > 0) {
+      px += v.biomeEdgeWiggle * n.fbm(x / 90 + 50.5, z / 90, 2);
+      pz += v.biomeEdgeWiggle * n.fbm(x / 90, z / 90 - 70.2, 2);
+    }
+    const ci = Math.floor(px / S), cj = Math.floor(pz / S);
+    let d1 = Infinity, bi = ci, bj = cj;
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      const d = Math.hypot(px - (i + 0.15 + 0.7 * hash(i, j, 11)) * S, pz - (j + 0.15 + 0.7 * hash(i, j, 23)) * S);
+      if (d < d1) { d1 = d; bi = i; bj = j; }
+    }
+    return { i: bi, j: bj };
+  }
+
+  /** The region a point is in (the nearest centre, the same one the weights treat as "here"). */
+  regionAt(x: number, z: number): BiomeRegion {
+    const v = this.v;
+    if (v.biomeOnly >= 0) return { id: "only", i: 0, j: 0, kind: v.biomeOnly, name: `${BIOME_NAMES[v.biomeOnly]} ground (one biome)` };
+    const { i, j } = this.nearest(x, z), kind = this.kindOf(i, j);
+    return { id: `${i},${j}`, i, j, kind, name: this.nameOf(i, j, kind) };
+  }
+
+  nameOf(i: number, j: number, kind: number) {
+    const a = NAME_A[Math.floor(hash(i, j, this.seed + 101) * NAME_A.length)], b = NAME_B[kind];
+    return `the ${a} ${b[Math.floor(hash(i, j, this.seed + 202) * b.length)]}`;
+  }
 
   /** Which biome a region (cell i, j) is, by the shares. */
   private kindOf(i: number, j: number) {
+    if (this.v.biomeStartDesert > 0 && i === this.start.i && j === this.start.j) return DESERT;
     const v = this.v, t = v.desertShare + v.rockyShare + v.shallowsShare;
     if (t <= 0) return DESERT;
     const r = hash(i, j, this.seed) * t;

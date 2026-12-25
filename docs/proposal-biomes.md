@@ -1,4 +1,4 @@
-# Proposal: biomes and blending between them (not built; waiting for Keith)
+# Proposal: biomes and blending between them (the map, heights and water built in October; in the game as the journey since 2026-12-25: `docs/systems/expedition.md`)
 
 Keith 2026-10-25: not only desert. Three biomes to start:
 - **Desert:** today's dunes.

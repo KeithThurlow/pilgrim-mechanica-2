@@ -108,6 +108,9 @@ import { OnFoot } from "../../src/pilot/onFoot";
 import { bayScreen, loadBay, saveBay, saveOnLeave, type BayState } from "../../src/ui/bay";
 import { convoyShop } from "../../src/ui/convoyShop";
 import { setupProgress } from "./progress";
+import { BIOME_PARAMS } from "../../src/world/biomes";
+import { ROCK_PARAMS } from "../../src/world/rock";
+import { SHALLOWS_PARAMS } from "../../src/world/shallows";
 import { vitalsHud } from "../../src/ui/vitalsHud";
 import { mechDollHud, partsFromHull } from "../../src/ui/mechDoll";
 import { inventoryScreen } from "../../src/ui/inventory";
@@ -128,6 +131,8 @@ import { placeStart } from "./start";
 const app = await createApp(document.getElementById("view")!);
 const { scene, camera, params } = app;
 const canvas = app.renderer.domElement;
+// ?biome=desert|rocky|shallows: that biome everywhere (biomeOnly), set before the ground is built; ?biome=mix the map.
+{ const b = params.get("biome"); if (b) V.biomeOnly = ({ mix: -1, desert: 0, rocky: 1, shallows: 2 } as Record<string, number>)[b] ?? -1; }
 // World: dunes with the convoy's road in them.
 const toon = new ToonLook(V);
 const field = new DuneField(V);
@@ -407,7 +412,7 @@ function persist() {
 saveOnLeave(persist);
 let fitted: Resolved | null = null;
 // The passive tree and survey (labs/convoy/progress.ts): T opens the tree; what it owns goes into every refit.
-const progress = setupProgress({ V, loop, bayState, params, refit: () => { refit(); panel?.refresh(); }, save: () => persist() });
+const progress = setupProgress({ V, loop, bayState, params, route, field, refit: () => { refit(); panel?.refresh(); }, save: () => persist() });
 function refit() {
   const r = progress.apply(resolve(bayState.loadout, V));
   fitted = r;
@@ -509,6 +514,7 @@ function restart() {
   groundGrid.clear();
   loop.restart(0, 0);
   convoy.reset(0, 0);
+  progress.reset();
   groundGrid.clear();
   patchQueue.length = 0;
   // ?crest[=metres]: the convoy clock moved on until the blade is that far short of a big dune crest.
@@ -543,7 +549,7 @@ function restart() {
 }
 
 const roadKeys = new Set(["routeHalfWidth", "trainLanes", "trainLaneSide", "routeBlend", "routeLift", "routeRough", ...WAKE_PARAMS.filter((p) => p.onRelease).map((p) => p.key)]);
-const shapeKeys = new Set([...TERRAIN_PARAMS.map((p) => p.key), "chunkSize", "segments"]);
+const shapeKeys = new Set([...TERRAIN_PARAMS, ...BIOME_PARAMS, ...ROCK_PARAMS, ...SHALLOWS_PARAMS].map((p) => p.key).concat(["chunkSize", "segments"]));
 let selector: Selector | null = null;
 let picking = false;
 const panel = tweakPanel({
@@ -859,7 +865,7 @@ app.onTick((rawDt) => {
       reach: V.pilotReach, rate: V.pilotStripRate, noise: V.pilotStripNoise,
     } : undefined,
   });
-  progress.tick(foot.mount.onFoot ? fp.x : sim.pelvis.x, foot.mount.onFoot ? fp.z : sim.pelvis.z);
+  progress.tick(dt, foot.mount.onFoot ? fp.x : sim.pelvis.x, foot.mount.onFoot ? fp.z : sim.pelvis.z);
   app.hud.set("expedition", () => loop.line + ` · pads ${loop.pads.near(sim.pelvis.x, sim.pelvis.z, 3000).length} within 3 km, pickup ${loop.padCall.state}, bank ${Math.floor(loop.exp.bank.scrap)}, unlocks ${Object.entries(loop.unlocks.levels).map(([k, n]) => k + n).join(" ") || "none"}`);
   app.hud.set("contracts", loop.quests.line);
   // Craters slump and heal; the ground they changed is patched once; the dead fall.
