@@ -62,3 +62,10 @@ Progression outside items (`docs/proposal-progression.md`, Keith 2026-10-28; bui
 
 - Where: `src/progression/` (tree, treeApply, survey), `src/ui/treeScreen.ts`; glue `labs/convoy/progress.ts`
 - Lab: tree (on its own, with a readout of what it does to today's mech), convoy
+
+## Biomes and the journey
+
+The game's ground has the biome map since 2026-12-25 (`src/world/biomes.ts`: desert, rocky and shallows regions about 5 km across, Keith 2026-10-25; the combat labs had it before). The region round the origin, where the convoy starts, is always desert (`biomeStartDesert` 1 in the game, 0 elsewhere). Each region has a stable id (its grid cell) and a name from its hash ("the Ochre Mesas"; `regionAt`). **The journey** (`src/expedition/journey.ts`, pure): each new region the convoy's head rolls 400 m into (`journeyEnter`; a corner clipped doesn't count) is the next stage, never counted twice; every stage after the first plays 300 m deeper (`journeyMetres`: added to danger and to the run threat's effective depth, so camps, packs, enemy levels and loot levels everywhere, the convoy's side too; not to the rings or the HUD's depth). It looks ahead along the planned route (`ConvoyRoute.ahead`, up to 9 km, 150 m steps) for the next region the convoy will really enter. On the game's seed the stages fall at about 6, 11, 16, 20, 22 and 27 km (rocky, shallows, rocky, rocky, shallows, desert), roughly 45 minutes of convoy apiece at 2.2 m/s. Setting foot in a region first pays survey (60, once ever), so scouting across a border ahead of the convoy pays. The expedition card shows the region, its biome, the stage (and the best ever, saved) and the next region with its distance; rolling into one is a note. Glue in `labs/convoy/progress.ts`. `?biome=rocky|shallows|desert` puts one biome everywhere. Sliders: Biomes and the journey topic (Journey, Biome map, Rocky ground, Shallows, Water effects).
+
+- Where: `src/expedition/journey.ts`, `src/world/biomes.ts` (`regionAt`, names), `RunThreat.stageMetres`, `DepthField.stageMetres`
+- Lab: convoy (`tools/journey-check.ts` headless)

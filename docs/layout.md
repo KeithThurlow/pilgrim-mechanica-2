@@ -53,7 +53,7 @@ src/pilot/              the pilot on foot: pilot (capsule controller), mount (ho
                         target, who enemies pick); glue: onFoot; drawing: pilotBody (Vanguard bake), pilotHud
 src/quests/             contracts (pure board), hvt (lairs, summoning), tow (cable, pods); glue: hvtMech (the HVT's rival
                         mech), questLoop (into the expedition); drawing: questDraw, questHud
-src/expedition/         the loop: expedition (states, at-risk list, bank), fuel, returnPoint, radar, camps (swarm camps, unknown
+src/expedition/         the loop: expedition (states, at-risk list, bank), journey (biome regions as stages), fuel, returnPoint, radar, camps (swarm camps, unknown
                         areas), threats (roaming packs, raids, distant blasts); glue: loop, sites (POIs + salvage), crusherSites (crushers grazing on salvage; a kill calls a swarm), fortresses (gates and
                         garrisons), swarmCamps (camps
                         and packs as the robot swarm); radarDraw, radarSound, threatMarks (edge-of-screen marks),

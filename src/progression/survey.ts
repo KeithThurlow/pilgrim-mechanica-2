@@ -98,7 +98,7 @@ export class Survey {
   region(id: string, name: string) {
     if (!this.out || this.regions.has(id) || this.runRegions.has(id)) return;
     this.runRegions.add(id);
-    this.gain(this.v.surveyBiome, `reached the ${name}`);
+    this.gain(this.v.surveyBiome, `reached ${name}`);
   }
   hasRegion(id: string) { return this.regions.has(id) || this.runRegions.has(id); }
 

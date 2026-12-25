@@ -117,7 +117,9 @@ export class DepthField {
     const road = this.depth(x, z);
     return k > 0 ? road * (1 - k) + convoyDepth(this.route, x, z, this.v.depthTrain) * k : road;
   }
-  liveDanger: DangerFn = (x, z) => dangerOf(this.v, this.liveDepth(x, z));
-  danger: DangerFn = (x, z) => dangerOf(this.v, this.depth(x, z));
+  /** The convoy's journey stage as depth (src/expedition/journey.ts): added to danger, not to depth or rings. */
+  stageMetres = 0;
+  liveDanger: DangerFn = (x, z) => dangerOf(this.v, this.liveDepth(x, z) + this.stageMetres);
+  danger: DangerFn = (x, z) => dangerOf(this.v, this.depth(x, z) + this.stageMetres);
   ring(x: number, z: number): Ring { return ringOf(this.v, this.depth(x, z)); }
 }

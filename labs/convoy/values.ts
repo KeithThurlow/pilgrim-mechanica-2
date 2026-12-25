@@ -53,6 +53,11 @@ import { GRID_SIZE_DEFAULTS, GRID_SIZE_PARAMS } from "../../src/items/gridSize";
 import { ABILITY_TOPIC } from "../../src/abilities/abilities";
 import { LOADOUT_DEFAULTS, LOADOUT_PARAMS } from "../../src/items/loadout";
 import { LOOT_DEFAULTS, LOOT_PARAMS } from "../../src/items/generate";
+import { BIOME_DEFAULTS, BIOME_PARAMS } from "../../src/world/biomes";
+import { ROCK_DEFAULTS, ROCK_PARAMS } from "../../src/world/rock";
+import { SHALLOWS_DEFAULTS, SHALLOWS_PARAMS } from "../../src/world/shallows";
+import { WATER_FX_DEFAULTS, WATER_FX_PARAMS } from "../../src/fx/water";
+import { JOURNEY_DEFAULTS, JOURNEY_PARAMS, JOURNEY_GROUP } from "../../src/expedition/journey";
 import { TREE_DEFAULTS, TREE_PARAMS, TREE_GROUPS } from "../../src/progression/tree";
 import { SURVEY_DEFAULTS, SURVEY_PARAMS, SURVEY_GROUP } from "../../src/progression/survey";
 
@@ -64,6 +69,9 @@ export const V = strictValues({
   ...ROUTE_DEFAULTS, ...PLATFORM_DEFAULTS, ...CRANE_DEFAULTS, ...CARRY_DEFAULTS, ...AIRLIFT_DEFAULTS, ...DECK_DEFAULTS,
   ...TRAIN_DEFAULTS, ...TRACK_DEFAULTS, ...CONVOY_SOUND_DEFAULTS, ...PIPE_DEFAULTS, ...TRAIL_DEFAULTS, ...ESCORT_DEFAULTS, ...DEFENCE_DEFAULTS, ...GUARD_DEFAULTS, ...GUARDIAN_DEFAULTS, ...DECK_MECH_DEFAULTS,
   ...LOOP_DEFAULTS, ...PLOUGH_FX_DEFAULTS, ...ON_FOOT_DEFAULTS, ...WALKWAY_DEFAULTS, ...LOOT_DEFAULTS, ...LOADOUT_DEFAULTS, ...TARGET_DEFAULTS, ...WEAPON_DEFAULTS, ...SHOT_DEFAULTS, ...BAR_DEFAULTS, ...VITALS_DEFAULTS, ...DOLL_DEFAULTS, ...GRID_DEFAULTS, ...GRID_SIZE_DEFAULTS, ...CRATER_DEFAULTS, ...DEATH_DEFAULTS, ...SIM_DEFAULTS, ...GROUND_GRID_DEFAULTS, ...TREE_DEFAULTS, ...SURVEY_DEFAULTS,
+  ...BIOME_DEFAULTS, ...ROCK_DEFAULTS, ...SHALLOWS_DEFAULTS, ...WATER_FX_DEFAULTS, ...JOURNEY_DEFAULTS,
+  // The convoy starts in the desert (2026-12-25): other biomes are somewhere to head for.
+  biomeStartDesert: 1,
   radius: 5, shadowBox: 60,
   // The convoy lab runs the day (Keith 2026-10-28); the other labs hold a fixed noon unless ?time= is given.
   dayCycle: 1, dayRun: 1, timeOfDay: 16,
@@ -77,6 +85,7 @@ export const PARAMS: Param[] = [
   ...LOOP_PARAMS, ...ROUTE_PARAMS, ...PLOUGH_FX_PARAMS, ...TRAIN_PARAMS, ...PLATFORM_PARAMS, ...TRACK_PARAMS, ...CONVOY_SOUND_PARAMS, ...TRAIL_PARAMS, ...PIPE_PARAMS, ...ESCORT_PARAMS, ...DEFENCE_PARAMS, ...GUARD_PARAMS, ...GUARDIAN_PARAMS, ...DECK_MECH_PARAMS, ...CRANE_PARAMS, ...CARRY_PARAMS, ...AIRLIFT_PARAMS, ...DECK_PARAMS, ...MECH_PARAMS, ...WALKER_PARAMS, ...UPPER_PARAMS,
   ...MINIGUN_FX_PARAMS, ...DUST_PARAMS, ...DENT_PARAMS, ...SFX_PARAMS, ...TOON_PARAMS, ...ISO_PARAMS, ...TERRAIN_PARAMS,
   ...STREAM_PARAMS, ...LOOK_PARAMS, ...CRATER_PARAMS, ...DEATH_PARAMS, ...SIM_PARAMS, ...GROUND_GRID_PARAMS, ...TREE_PARAMS, ...SURVEY_PARAMS,
+  ...BIOME_PARAMS, ...ROCK_PARAMS, ...SHALLOWS_PARAMS, ...WATER_FX_PARAMS, ...JOURNEY_PARAMS,
 ];
 
 /** The panel's topics: which slider groups each one shows. */
@@ -104,6 +113,7 @@ export const TOPICS = [
   { id: "camera", label: "Camera", groups: ["Camera"] },
   { id: "perf", label: "Performance", groups: ["Performance"] },
   { id: "tree", label: "Passive tree and survey", groups: [...TREE_GROUPS, SURVEY_GROUP] },
+  { id: "biomes", label: "Biomes and the journey", groups: [JOURNEY_GROUP, "Biome map", "Rocky ground", "Shallows", "Water effects"] },
   ...LOOP_TOPICS,
 ];
 export type ConvoyValues = typeof V;

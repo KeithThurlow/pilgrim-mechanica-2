@@ -24,7 +24,7 @@ The index: read this first, then only the entries you need. How to keep it: rule
 
 **[Convoy](docs/systems/convoy.md)**: Convoy · Plough and wake · Convoy defence · Helipad airlift
 
-**[Expedition, places and contracts](docs/systems/expedition.md)**: Expedition loop · Depth and salvage heat · Pacing of fights · POIs and salvage · Fortresses and hubs · Contracts and high value targets · Extraction pads and convoy unlocks · Passive tree and survey
+**[Expedition, places and contracts](docs/systems/expedition.md)**: Expedition loop · Depth and salvage heat · Pacing of fights · POIs and salvage · Fortresses and hubs · Contracts and high value targets · Extraction pads and convoy unlocks · Passive tree and survey · Biomes and the journey
 
 ## In progress
 

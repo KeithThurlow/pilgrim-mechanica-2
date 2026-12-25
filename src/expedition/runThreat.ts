@@ -99,8 +99,10 @@ export class RunThreat {
    * threatHome) plays at its own depth only, so enemies lured into the convoy's guns drop and fight at the place's level.
    */
   effective(placeDepth: number, home = false): number {
-    return this.v.threatOn > 0 && !home ? Math.max(placeDepth, this.m * Math.max(0, Math.min(1, this.v.threatShare))) : placeDepth;
+    return (this.v.threatOn > 0 && !home ? Math.max(placeDepth, this.m * Math.max(0, Math.min(1, this.v.threatShare))) : placeDepth) + this.stageMetres;
   }
+  /** The convoy's journey stage as depth (src/expedition/journey.ts): every place plays this much deeper, home too. */
+  stageMetres = 0;
 
   /** The threat as an item level (the loot's curve: 1 + metres / levelMetres), unrounded. */
   level(levelMetres: number): number {
