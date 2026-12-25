@@ -9,7 +9,7 @@ docs/changes/           one note per change (archive/: October and November 2026
 reports/                Keith's in-lab reports and your replies (in git, so any agent can pick them up; delete one when fixed)
 index.html              lab hub
 labs/<name>/            one page per system (index.html + main.ts); labs/convoy/ is the game: values (tuning, sliders, topics), start (start flags),
-                        demo (the demo's driving), pickables (hold-V), main (wiring, the tick)
+                        demo (the demo's driving), pickables (hold-V), progress (the passive tree and survey), main (wiring, the tick)
 src/core/               app (renderer, loop), clock (the game tick), hud (frame time), tweaks (slider panel), input
 src/ecs/                the ECS core: world (ids, columns, queries, systems, events), components (shared ones), snapshot
 src/world/              noise, terrain (the dune height function), chunks (streaming, the shadow-only terrain copy) + chunkFill (their vertex maths, also run in the sim worker), chunkGround
@@ -45,7 +45,8 @@ src/combat/             warband (raider vehicles and bandit mechs) + partyBus (t
                         the kit as the AI sees it), duelThreats (weapons in the air as threats), duelScore, duelSim (headless duel)
 src/items/              item, bases (the part and weapon table), traits (weapon traits Protocols fit by), rarity, protocols, balanceModel (the balance sheet's maths) + weaponScaling (focus, area, crowd, reliability, reach, Protocol ceilings), loadout (slots, fit rules, resolve), gridSize (item grid sizes) + grid (the grid inventory),
                         generate (seeded loot), cargo (cargo and stash lists), weaponPick (a quick pick per button and key)
-src/ui/                 bay (the bay screen: fit parts, sockets, loot), vitalsHud (hull bar, kits, red edge, hit arcs)
+src/ui/                 bay (the bay screen: fit parts, sockets, loot), vitalsHud (hull bar, kits, red edge, hit arcs), treeScreen (the passive tree)
+src/progression/        tree (the passive tree: nodes, costs, buying, sums), treeApply (the sums onto a resolved loadout), survey (the tree's currency: earned exploring, at risk until banked)
 src/summon/             the summoner's units: drones (attack drones, pure) + dronesDraw; glue: allies (turret companions and the scrap swarm on the robots' sim), summons (all of them on a battlefield)
 src/abilities/          abilities (timed abilities from hulls and packs), zones (heal zones, pure) + zonesDraw; glue: abilityUse
 src/pilot/              the pilot on foot: pilot (capsule controller), mount (hold F out and in), quarry (the pilot as a
