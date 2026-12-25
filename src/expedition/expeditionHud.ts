@@ -67,6 +67,8 @@ export class ExpeditionHud {
   readonly lootSlot = document.createElement("div");
   /** Where the contract panel goes (src/quests/questHud.ts draws itself into it). */
   readonly questSlot = document.createElement("div");
+  /** Where the survey line goes (the passive tree's currency; labs/convoy/progress.ts writes it). */
+  readonly surveySlot = document.createElement("div");
   private top = document.createElement("div");
   private promptEl = document.createElement("div");
   private noteEl = document.createElement("div");
@@ -88,7 +90,7 @@ export class ExpeditionHud {
     } as CSSStyleDeclaration);
     // The column: the loop's lines, then the loot panel (src/expedition/lootHud.ts: at risk, the count-in, the bank).
     this.col.className = "exp-card"; // phones: hidden unless the touch menu's Info is on (lab.css)
-    this.col.append(this.questSlot, this.info, this.lootSlot);
+    this.col.append(this.questSlot, this.info, this.surveySlot, this.lootSlot);
     this.root.append(radar, this.col);
     document.body.appendChild(this.root);
 

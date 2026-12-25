@@ -21,6 +21,8 @@ export interface BayState {
   /** Where each item sits in the cargo and stash grids (src/items/grid.ts; Keith 2026-11-02). Optional: items
    *  missing here are placed in the first free spot. */
   grids?: { cargo: Placed[]; stash: Placed[]; v?: number };
+  /** The passive tree and survey (src/progression/; read by their own load(), so this stays opaque here). */
+  progress?: unknown;
   /** What a save migration did (shown once at the top of the bay). */
   notes?: string[];
 }
@@ -33,7 +35,7 @@ export function itemName(it: Item) {
 export const SAVE_VERSION = 2;
 
 /** The bay as JSON-safe data (items are plain data). */
-export const bayToJson = (st: BayState) => ({ v: SAVE_VERSION, loadout: st.loadout, stash: st.stash.items, cargo: st.cargo.items, seed: st.seed, scrap: st.scrap, unlocks: st.unlocks, grids: st.grids });
+export const bayToJson = (st: BayState) => ({ v: SAVE_VERSION, loadout: st.loadout, stash: st.stash.items, cargo: st.cargo.items, seed: st.seed, scrap: st.scrap, unlocks: st.unlocks, grids: st.grids, progress: st.progress });
 
 /**
  * A saved bay from its JSON, or null if it isn't one. Version 1 (before the mounts, Keith 2026-10-26) is migrated,
@@ -43,7 +45,7 @@ export const bayToJson = (st: BayState) => ({ v: SAVE_VERSION, loadout: st.loado
  * side without an arm, a back weapon with a pack fitted) goes to the stash. `notes` say what moved.
  */
 export function readBay(raw: unknown): BayState | null {
-  const r = raw as { v?: number; loadout?: Record<string, Item | null>; stash?: Item[]; cargo?: Item[]; seed?: number; scrap?: number; unlocks?: Record<string, number>; grids?: { cargo?: unknown; stash?: unknown } } | null;
+  const r = raw as { v?: number; loadout?: Record<string, Item | null>; stash?: Item[]; cargo?: Item[]; seed?: number; scrap?: number; unlocks?: Record<string, number>; grids?: { cargo?: unknown; stash?: unknown }; progress?: unknown } | null;
   if (!r || typeof r !== "object" || (r.v !== 1 && r.v !== SAVE_VERSION)) return null;
   const notes: string[] = [];
   let dropped = 0;
@@ -98,7 +100,7 @@ export function readBay(raw: unknown): BayState | null {
   stash.items.push(...off);
   if (off.length) notes.push(`To the stash (the mount rules don't take them where they were): ${off.map(itemName).join(", ")}.`);
   if (dropped) notes.push(`${dropped} item${dropped > 1 ? "s" : ""} of a kind that no longer exists ${dropped > 1 ? "were" : "was"} dropped.`);
-  return { loadout: lo, stash, cargo, seed: Number(r.seed) || 1, scrap: Number(r.scrap) > 0 ? Math.floor(Number(r.scrap)) : 0, unlocks: r.unlocks && typeof r.unlocks === "object" ? r.unlocks : undefined, grids: readGrids(r.grids), notes: notes.length ? notes : undefined };
+  return { loadout: lo, stash, cargo, seed: Number(r.seed) || 1, scrap: Number(r.scrap) > 0 ? Math.floor(Number(r.scrap)) : 0, unlocks: r.unlocks && typeof r.unlocks === "object" ? r.unlocks : undefined, grids: readGrids(r.grids), progress: r.progress, notes: notes.length ? notes : undefined };
 }
 
 /** Saved grid layouts, keeping only well-formed entries (anything else is placed afresh). */

@@ -107,6 +107,7 @@ import { ConvoyWalkways } from "../../src/convoy/walkways";
 import { OnFoot } from "../../src/pilot/onFoot";
 import { bayScreen, loadBay, saveBay, saveOnLeave, type BayState } from "../../src/ui/bay";
 import { convoyShop } from "../../src/ui/convoyShop";
+import { setupProgress } from "./progress";
 import { vitalsHud } from "../../src/ui/vitalsHud";
 import { mechDollHud, partsFromHull } from "../../src/ui/mechDoll";
 import { inventoryScreen } from "../../src/ui/inventory";
@@ -399,13 +400,16 @@ let savedScrap = loop.exp.bank.scrap;
 function persist() {
   bayState.scrap = Math.floor(loop.exp.bank.scrap);
   bayState.unlocks = { ...loop.unlocks.levels };
+  bayState.progress = progress.toJson();
   savedScrap = loop.exp.bank.scrap;
   saveBay(BAY_KEY, bayState);
 }
 saveOnLeave(persist);
 let fitted: Resolved | null = null;
+// The passive tree and survey (labs/convoy/progress.ts): T opens the tree; what it owns goes into every refit.
+const progress = setupProgress({ V, loop, bayState, params, refit: () => { refit(); panel?.refresh(); }, save: () => persist() });
 function refit() {
-  const r = resolve(bayState.loadout, V);
+  const r = progress.apply(resolve(bayState.loadout, V));
   fitted = r;
   // Summoner gear (Keith 2026-11-02): the pack's replicas, the shoulders' drones and swarm.
   applyGear(V, r);
@@ -554,6 +558,7 @@ const panel = tweakPanel({
     { label: "Launch (G)", onClick: () => { deployAsked = true; auto = false; } },
     { label: "Park (E)", onClick: () => { parkAsked = true; auto = false; } },
     { label: "Bay (B)", onClick: () => (bay.isOpen ? bay.close() : bay.open()), active: () => bay.isOpen },
+    { label: "Tree (T)", onClick: () => progress.screen.toggle(), active: () => progress.screen.isOpen },
     { label: "Restart", onClick: () => restart() },
   ],
   topics: TOPICS,
@@ -854,6 +859,7 @@ app.onTick((rawDt) => {
       reach: V.pilotReach, rate: V.pilotStripRate, noise: V.pilotStripNoise,
     } : undefined,
   });
+  progress.tick(foot.mount.onFoot ? fp.x : sim.pelvis.x, foot.mount.onFoot ? fp.z : sim.pelvis.z);
   app.hud.set("expedition", () => loop.line + ` · pads ${loop.pads.near(sim.pelvis.x, sim.pelvis.z, 3000).length} within 3 km, pickup ${loop.padCall.state}, bank ${Math.floor(loop.exp.bank.scrap)}, unlocks ${Object.entries(loop.unlocks.levels).map(([k, n]) => k + n).join(" ") || "none"}`);
   app.hud.set("contracts", loop.quests.line);
   // Craters slump and heal; the ground they changed is patched once; the dead fall.

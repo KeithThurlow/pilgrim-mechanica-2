@@ -1,4 +1,4 @@
-# Proposal: progression outside items, a passive tree for builds (not built; waiting for Keith)
+# Proposal: progression outside items, a passive tree for builds (the tree and survey built 2026-12-25: `docs/systems/expedition.md`; starting frames and Protocol unlocks not yet)
 
 Keith 2026-10-28: "How we allow players to get a sense of progression outside of items. I do think that having a
 passive tree does kind of make sense, and having people lean into builds and searching for items of particular types

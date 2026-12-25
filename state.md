@@ -24,7 +24,7 @@ The index: read this first, then only the entries you need. How to keep it: rule
 
 **[Convoy](docs/systems/convoy.md)**: Convoy · Plough and wake · Convoy defence · Helipad airlift
 
-**[Expedition, places and contracts](docs/systems/expedition.md)**: Expedition loop · Depth and salvage heat · Pacing of fights · POIs and salvage · Fortresses and hubs · Contracts and high value targets · Extraction pads and convoy unlocks
+**[Expedition, places and contracts](docs/systems/expedition.md)**: Expedition loop · Depth and salvage heat · Pacing of fights · POIs and salvage · Fortresses and hubs · Contracts and high value targets · Extraction pads and convoy unlocks · Passive tree and survey
 
 ## In progress
 
@@ -41,6 +41,5 @@ One line each: what, who, since when, where the handoff note is. Remove it when 
   legs and hull.
 - **The summoner's leftovers** (Keith 2026-11-02): the swarm salvaging on the sand, manufacturing-speed handhelds, swarm
   launchers. `docs/proposal-summoner.md`.
-- **Progression:** a passive tree is proposed (`docs/proposal-progression.md`), waiting for Keith.
 - Day and night feeding salvage outcomes (Keith 2026-10-24).
 - The old mech joint, stomp and thrum sounds; an ammo belt from each drum to its gun; jump packs.
